@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v128';
+const APP_VERSION='v129';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -960,10 +960,11 @@ function studyCard(){const it0=SS.items[SS.i];if(!it0)return studyDone();
 function peekRaw(){const p=document.getElementById('pk');if(p){p.hidden=true;const sc=document.getElementById('sc');if(sc)sc.classList.remove('peeking')}}
 function closePeek(){const p=document.getElementById('pk');if(p&&!p.hidden){peekRaw();ovDrop()}}
 function togglePeek(){const p=document.getElementById('pk');if(!p)return;if(p.hidden){p.hidden=false;store.set('peekSeen',1);$('#sc').classList.add('peeking');ovOpen(peekRaw)}else closePeek()}
+const GBTNS=[[4,'Easy'],[3,'Good'],[2,'Hard'],[1,'Again']];
 function reveal(it,auto){if(SS.shown)return;closePeek();SS.shown=true;{const t=document.activeElement;if(t&&t.id==='ty')t.blur()}requestAnimationFrame(()=>{if(window.scrollY>0&&$('#sc'))window.scrollTo(0,0)});const db=srsDB(),st=db[it.key];
   const sc=$('#sc');sc.classList.add('revealed');sc.querySelector('.sback').innerHTML=(auto===true?'<p class="verd ok">✓ Correct</p>':auto===false?'<p class="verd bad">✕ Not quite</p>':'')+backHTML(it);
   const sug=auto===true?3:auto===false?1:0;
-  $('#sbar').innerHTML=`<div class="grades">${[[1,'Again'],[2,'Hard'],[3,'Good'],[4,'Easy']].map(([g,l])=>`<button class="gbtn g${g}${sug===g?' sug':''}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('')}</div>${SS.tip?'<p class="swtip" aria-hidden="true">Tip: swipe ← next (skip) · → previous card</p>':''}`;
+  $('#sbar').innerHTML=`<div class="grades">${GBTNS.map(([g,l])=>`<button class="gbtn g${g}${sug===g?' sug':''}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('')}</div>${SS.tip?'<p class="swtip" aria-hidden="true">Tip: swipe ← Know · → Not sure · ↑↓ Don\'t know</p>':''}`;
   if(SS.tip){SS.tip=false;setTimeout(()=>{const t=document.querySelector('.swtip');if(t)t.classList.add('gone')},3500)}
   app.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>grade(it,+b.dataset.g));
   const mn=$('#mn');if(mn)mn.onchange=()=>{const n=store.get('srsNote',{});n[it.key]=mn.value;store.set('srsNote',n)};
@@ -977,9 +978,9 @@ function grade(it,g,stay){if(!SS||SS.graded)return;SS.graded=true;const db=srsDB
   if(g===1&&(SS.again[it.key]||0)<3){SS.again[it.key]=(SS.again[it.key]||0)+1;SS.items.splice(Math.min(SS.items.length,SS.i+5),0,{key:it.key,re:true})}
   if(stay)return;
   const sc=$('#sc');const next=()=>{SS.i++;SS.shown=false;SS.graded=false;SS.known=null;studyCard();window.scrollTo(0,0)};
-  if(sc&&!reduced()){sc.classList.add(g===1?'out-l':'out-r');setTimeout(next,180)}else next()}
+  if(sc&&!reduced()){sc.classList.add(g===1?'out-d':g===2?'out-r':'out-l');setTimeout(next,180)}else next()}
 document.addEventListener('keydown',e=>{if(!SS||SS.view!=null||!(cur||'').startsWith('study/')||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
-  if(SS.known){if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();knownNext()}else if(/^[1-3]$/.test(e.key)){const b=document.querySelector('.kg.g'+e.key);if(b)b.click()}return}
+  if(SS.known){if(e.key===' '||e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();knownNext()}else if(/^[1-4]$/.test(e.key)){const b=document.querySelector('.kg.g'+e.key);if(b)b.click()}return}
   if(!SS.shown&&(e.key===' '||e.key==='Enter')){e.preventDefault();const it=SS.items[SS.i];if(it&&!$('#ty')&&!$('.kopt')&&!$('.mcopt'))reveal(it)}else if(!SS.shown&&/^[1-4]$/.test(e.key)&&$('.mcopt')){const b=document.querySelectorAll('.mcopt')[+e.key-1];if(b)b.click()}else if(SS.shown&&/^[1-4]$/.test(e.key))grade(SS.items[SS.i],+e.key);else if(!SS.shown&&/^[kK]$/.test(e.key)&&SS.items[SS.i]&&$('#knw'))knowIt(SS.items[SS.i]);else if(!SS.shown&&/^[pP]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&$('#pk')){e.preventDefault();togglePeek()}});
 // v45: "I know this" — new card → first interval 21d (high ease) as a one-time check; review card → Easy. Undo restores everything.
 function knowIt(it_){closePeek();return knowIt0(it_)}
@@ -991,7 +992,7 @@ function knowIt0(it){if(!SS||SS.graded||!it)return;const keys=['srs','srsNew','s
   SS.known={it,restore,was};reveal(it);knownBar(it,isNew)}
 function knownBar(it,isNew){const K=SS.known;if(!K)return;
   $('#sbar').innerHTML=`<div class="kbar"><p class="kmsg${K.how!=null&&K.how!==true?' bad':''}"><span>${K.how!=null?(K.how===true?'✓ Correct · '+ivLabel(sched(K.was,K.g).iv):K.how==='idk'?'Again · back soon':'✕ Again · back soon'):`✓ Marked as known · ${isNew?'back in 21 days':'Easy'}`}</span><button type="button" class="klink" id="kundo">Undo</button></p>
-  <div class="kchg" role="group" aria-label="Change grade"><span class="mut sm">Change:</span>${[[1,'Again'],[2,'Hard'],[3,'Good'],[4,'Easy']].filter(([g])=>K.how!=null?g!==K.g:g<4).map(([g,l])=>`<button type="button" class="kg g${g}" data-g="${g}">${l} <small>${ivLabel(sched(K.was,g).iv)}</small></button>`).join('')}</div>
+  <div class="kchg" role="group" aria-label="Change grade"><span class="mut sm">Change:</span>${GBTNS.filter(([g])=>K.how!=null?g!==K.g:g<4).map(([g,l])=>`<button type="button" class="kg g${g}" data-g="${g}">${l} <small>${ivLabel(sched(K.was,g).iv)}</small></button>`).join('')}</div>
   <button type="button" class="btn primary knext" id="knext">Next →</button></div>`;
   $('#knext').onclick=knownNext;
   $('#kundo').onclick=()=>{K.restore();SS.known=null;SS.shown=false;studyCard()};
@@ -1072,8 +1073,8 @@ function studyGuide(){app.innerHTML=`<div class="ph"><h1 class="pt">How to study
  <div class="card guidec"><h3>Why this works</h3><p><b>Active recall</b> — trying to pull the answer out of memory <i>before</i> you see it strengthens memory far more than re-reading. Every card asks you to produce something: a reading, a meaning, a word, the right kanji.</p>
  <p><b>Spaced repetition</b> — each card comes back just as you're about to forget it. Good answers push it further out (1d → 3d → 8d → 3 weeks…); Again brings it back today. A few minutes a day beats hours of cramming.</p>
  <p><b>Variety</b> — the same word is tested in different ways (read it, write it from English, fill a blank, type the kana), and kanji are shown right after the words that use them, so knowledge connects instead of staying isolated.</p></div>
- <div class="card guidec"><h3>Daily routine · ~15 min</h3><ol><li><b>Reviews first</b> — clear everything due. Don't skip days; reviews pile up.</li><li><b>New cards</b> — no daily limit. They come in batches (session size, default 20); tap “Keep going” for more. Remember: every new card means reviews in the coming days, so add more only if your reviews stay under ~15 min.</li><li><b>Quiz mistakes</b> — words from questions you miss are queued automatically as priority cards.</li><li>Finish with a short quiz or one 読解 passage to see words in context.</li><li><b>Shortcuts</b> — swipe left = next (an unanswered card is skipped and comes back later, no grade), swipe right = look at the previous card (read-only); tap the empty part of the card front to peek at the hidden word, reading or meaning (tap again to hide; peeking never grades); on a keyboard, P peeks, Space shows the answer and 1–4 grade.</li></ol></div>
- <div class="card guidec"><h3>Grading honestly</h3><ul><li><b>Again</b> — you didn't recall it (or only after seeing it).</li><li><b>Hard</b> — recalled with real effort or partly wrong.</li><li><b>Good</b> — recalled after a moment's thought. Most answers.</li><li><b>Easy</b> — instant, effortless.</li></ul><p class="mut sm">Swipe right = Good, left = Again. Say the word out loud — 🔊 plays it.</p></div>
+ <div class="card guidec"><h3>Daily routine · ~15 min</h3><ol><li><b>Reviews first</b> — clear everything due. Don't skip days; reviews pile up.</li><li><b>New cards</b> — no daily limit. They come in batches (session size, default 20); tap “Keep going” for more. Remember: every new card means reviews in the coming days, so add more only if your reviews stay under ~15 min.</li><li><b>Quiz mistakes</b> — words from questions you miss are queued automatically as priority cards.</li><li>Finish with a short quiz or one 読解 passage to see words in context.</li><li><b>Shortcuts</b> — swipe left = next (an unanswered card is skipped and comes back later, no grade), swipe right = look at the previous card (read-only); tap the empty part of the card front to peek at the hidden word, reading or meaning (tap again to hide; peeking never grades); after the answer is showing, swipe left = Good (I know it), swipe right = Hard (not sure), swipe up or down = Again (don’t know); Back still goes one step; on a keyboard, P peeks, Space shows the answer and 1–4 grade (1 Again, 4 Easy).</li></ol></div>
+ <div class="card guidec"><h3>Grading honestly</h3><ul><li><b>Again</b> — you didn't recall it (or only after seeing it).</li><li><b>Hard</b> — recalled with real effort or partly wrong.</li><li><b>Good</b> — recalled after a moment's thought. Most answers.</li><li><b>Easy</b> — instant, effortless.</li></ul><p class="mut sm">Swipe left = Good (I know it), right = Hard (not sure), up or down = Again (don’t know). Say the word out loud — 🔊 plays it.</p></div>
  <div class="card guidec"><h3>Tips</h3><ul><li>Say readings aloud and picture the kanji before revealing.</li><li>Cards missed 4+ times become <b>leeches</b>: read the kanji breakdown and write your own mnemonic in the box.</li><li>Look-alike kanji cards train you to spot the difference — study the 👀 note.</li><li>Back up your progress from Progress → Export backup now and then.</li></ul></div>
  <a class="btn primary full" href="#study/mixed">▶ Start today's session</a>`}
 
@@ -1512,21 +1513,52 @@ function offlineRow(root){const box=root.querySelector('#aud');if(!box)return;
 
 window.addEventListener('hashchange',route);
 window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false))};
-// ---- v51 swipe: ← next, → previous on Study and Quiz (play) screens. Ignores left-edge (system back), vertical scrolls, h-scrollable areas, inputs.
-const SWX=24,SWT=60;
+// ---- v129 swipe: Study grade cards ← Good, → Hard, ↑↓ Again (quick flick). Quiz play keeps ← next, → previous. Ignores left-edge (system back), slow vertical scrolls, h-scrollable areas, inputs.
+const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
+if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
 function hScrollable(t){for(let n=t;n&&n!==app&&n.nodeType===1;n=n.parentElement){const o=getComputedStyle(n).overflowX;if((o==='auto'||o==='scroll')&&n.scrollWidth>n.clientWidth+2)return true}return false}
 function swEl(){return (cur||'').startsWith('study/')?$('#sc'):(cur||'')==='quiz/play'?app:null}
+function studyGradeSwipe(){return (cur||'').startsWith('study/')&&SS&&SS.view==null&&(SS.shown||SS.known)}
+function swFb(kind){const el=$('#sc');if(!el)return;el.classList.remove('sw-good','sw-hard','sw-again');let t=el.querySelector('.swfb');
+  if(!kind){if(t)t.remove();return}el.classList.add('sw-'+kind);if(!t){t=document.createElement('div');t.className='swfb';t.setAttribute('aria-hidden','true');el.appendChild(t)}
+  t.dataset.k=kind;t.textContent=kind==='good'?'Know':kind==='hard'?'Not sure':'Don’t know'}
+function swClear(s){if(s&&s.el){s.el.style.transition='';s.el.style.transform=''}swFb(null)}
+function swScroll(s){return Math.abs(window.scrollY-s.sx)+Math.abs((($('#sc')&&$('#sc').scrollTop)||0)-s.cs)}
+function swFlickY(s,dx,dy,dt){const vy=dy/Math.max(1,dt);return s.lock==='y'&&s.onCard&&Math.abs(dy)>=Math.abs(dx)*SWVY&&Math.abs(vy)>=.55}
+function swHit(s,dx,dy,dt){const vx=dx/Math.max(1,dt),vy=dy/Math.max(1,dt);
+  if(s.lock==='x'&&s.x>=SWX&&Math.abs(dx)>=Math.abs(dy)*SWAX&&(Math.abs(dx)>=SWT||(Math.abs(dx)>=SWTM&&Math.abs(vx)>=SWTV)))return dx<0?3:2;
+  if(swFlickY(s,dx,dy,dt)&&((Math.abs(dy)>=SWVD&&Math.abs(vy)>=SWVV)||(Math.abs(dy)>=SWVM&&Math.abs(vy)>=SWVF))&&(swScroll(s)<=SWVS||Math.abs(vy)>=SWVF))return 1;
+  return 0}
+function swDragFb(s,dx,dy,now){const el=s.el,dt=Math.max(1,now-s.t),vx=dx/dt,vy=dy/dt;let kind=null;
+  if(s.lock==='x'&&s.x>=SWX&&(Math.abs(dx)>=40||Math.abs(vx)>=.35))kind=dx<0?'good':'hard';
+  else if(swFlickY(s,dx,dy,dt)&&Math.abs(dy)>=40)kind='again';
+  if(el&&s.lock==='x'&&s.x>=SWX&&!reduced()){el.style.transition='none';el.style.transform=`translateX(${dx*.3}px)`}
+  swFb(kind)}
+function applySwipeGrade(g){if(!SS||SS.view!=null||!g)return;const it=SS.items[SS.i];if(!it)return;
+  if(SS.known){SS.known.restore();SS.known=null}if(SS.shown)grade(it,g)}
 let SW=null;
-document.addEventListener('touchstart',e=>{SW=null;if(e.touches.length!==1||!swEl())return;const t=e.touches[0];
-  if(t.clientX<SWX||!e.target.closest('#app')||e.target.closest('input,textarea,select,.kopts,.wsheet,.ssheet,.toast')||hScrollable(e.target))return;
-  if(document.querySelector('.wsheet.show,.ssheet'))return;SW={x:t.clientX,y:t.clientY,lock:null,el:swEl()}},{passive:true});
-document.addEventListener('touchmove',e=>{if(!SW)return;const t=e.touches[0],dx=t.clientX-SW.x,dy=t.clientY-SW.y;
-  if(!SW.lock&&(Math.abs(dx)>10||Math.abs(dy)>10))SW.lock=Math.abs(dx)>Math.abs(dy)*1.6?'x':'y';
-  if(SW.lock==='x'&&!reduced()&&SW.el){SW.el.style.transition='none';SW.el.style.transform=`translateX(${dx*.3}px)`}},{passive:true});
-document.addEventListener('touchend',e=>{if(!SW)return;const s=SW;SW=null;const t=e.changedTouches[0],dx=t.clientX-s.x,dy=t.clientY-s.y;
-  if(s.el){s.el.style.transition='';s.el.style.transform=''}
-  if(s.lock!=='x'||Math.abs(dx)<SWT||Math.abs(dx)<Math.abs(dy)*1.6)return;swipeGo(dx<0?'next':'prev')},{passive:true});
-document.addEventListener('touchcancel',()=>{if(SW&&SW.el){SW.el.style.transform=''}SW=null},{passive:true});
+function swStart(x,y,target,isTouch){SW=null;if(!swEl())return;
+  if(!target||!target.closest||!target.closest('#app')||target.closest('input,textarea,select,button,a,.kopts,.mcopt,.wsheet,.ssheet,.toast')||hScrollable(target))return;
+  if(document.querySelector('.wsheet.show,.ssheet'))return;
+  const onCard=!!target.closest('#sc'),sg=studyGradeSwipe();
+  if(sg&&!onCard)return;if(!sg&&x<SWX)return;
+  SW={x,y,t:performance.now(),lock:null,el:swEl(),onCard,sg,sx:window.scrollY,cs:($('#sc')&&$('#sc').scrollTop)||0,touch:isTouch}}
+function swMove(x,y){if(!SW)return;const dx=x-SW.x,dy=y-SW.y;
+  if(!SW.lock&&(Math.abs(dx)>10||Math.abs(dy)>10))SW.lock=Math.abs(dx)>Math.abs(dy)*SWAX?'x':Math.abs(dy)>Math.abs(dx)*SWVY?'y':'?';
+  if(SW.sg)swDragFb(SW,dx,dy,performance.now());
+  else if(SW.lock==='x'&&!reduced()&&SW.el){SW.el.style.transition='none';SW.el.style.transform=`translateX(${dx*.3}px)`}}
+function swEnd(x,y){if(!SW)return;const s=SW;SW=null;const dx=x-s.x,dy=y-s.y,dt=performance.now()-s.t;swClear(s);
+  if(s.sg){applySwipeGrade(swHit(s,dx,dy,dt));return}
+  if(s.lock!=='x'||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6||s.x<SWX)return;swipeGo(dx<0?'next':'prev')}
+document.addEventListener('touchstart',e=>{if(e.touches.length!==1){SW=null;return}swStart(e.touches[0].clientX,e.touches[0].clientY,e.target,true)},{passive:true});
+document.addEventListener('touchmove',e=>{if(!SW||!e.touches[0])return;const t=e.touches[0];swMove(t.clientX,t.clientY);
+  if(SW&&SW.sg&&swFlickY(SW,t.clientX-SW.x,t.clientY-SW.y,performance.now()-SW.t))e.preventDefault()},{passive:false});
+document.addEventListener('touchend',e=>{if(!SW)return;const t=e.changedTouches[0];swEnd(t?t.clientX:SW.x,t?t.clientY:SW.y)},{passive:true});
+document.addEventListener('touchcancel',()=>{if(SW)swClear(SW);SW=null},{passive:true});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;swStart(e.clientX,e.clientY,e.target,false)});
+document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&SW&&!SW.touch)swMove(e.clientX,e.clientY)});
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&SW&&!SW.touch)swEnd(e.clientX,e.clientY)});
+document.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch'&&SW){swClear(SW);SW=null}});
 function slideIn(el,dir){if(!el||reduced())return;el.classList.remove('sin-l','sin-r');void el.offsetWidth;el.classList.add(dir==='next'?'sin-r':'sin-l')}
 function swipeGo(dir){const r=cur||'';
   if(r.startsWith('study/')&&SS)return studySwipe(dir);
