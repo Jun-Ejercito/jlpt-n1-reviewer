@@ -845,7 +845,7 @@ rt{margin:0 -.6em}
 .todayb .tdl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}.todayb b{font-size:1.05em}.todayb small{opacity:.85;font-size:.8em;font-weight:400}
 .tdots{display:inline-flex;gap:5px;flex:none}.tdots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.3}.tdots i.on{opacity:1;width:16px;border-radius:4px}.tdots i.done{opacity:.75}
 .ph .tdots{color:var(--indigo)}
-.hsc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.hsc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
 .hsl{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.78em;text-align:center;min-height:58px;justify-content:center}
 .hsl .hsi{font-size:1.25em;color:var(--indigo);line-height:1.1}.hsl small{font-size:.9em}
 .tdsteps{padding:6px 14px}.tds{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.tds:first-child{border-top:0}

@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v127';
+const APP_VERSION='v128';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -74,8 +74,8 @@ function ring(p,label,sub,size=96,color='var(--accent)'){const r=40,C=2*Math.PI*
 /* ---------- Home dashboard ---------- */
 function secStats(sec){const cs=store.get('catStats',{});let a=0,k=0;for(const cat of new Set(Q.filter(q=>secOf(q)===sec).map(q=>q.category))){a+=(cs[cat]||{}).a||0;k+=(cs[cat]||{}).c||0}return{a,k}}
 function home(){
-  const missed=store.get('missed',[]),st=store.get('stats',{answered:0,correct:0}),vs=store.get('vocabStatus',{});
-  const unknown=V.filter(v=>vs[v.id]!=='know').length,goal=store.get('goal',20),today=store.get('daily',{})[dayKey()]||0,last=store.get('last','');
+  const missed=store.get('missed',[]),st=store.get('stats',{answered:0,correct:0});
+  const goal=store.get('goal',20),today=store.get('daily',{})[dayKey()]||0,last=store.get('last','');
   const h=new Date().getHours(),greet=h<5?'こんばんは':h<11?'おはようございます':h<18?'こんにちは':'こんばんは';
   const d=new Date(),dateJa=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
   const lastName={quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike kanji',tips:'読解 Tips',progress:'Progress'}[(last||'').split('/')[0]];
@@ -84,7 +84,7 @@ function home(){
   ${todayBtn()}
   ${goalLine()}
   ${bkNeedRemind()?`<div class="bkrem" id="bkrem"><span>${bkAgeDays()>=1e8?'No backup yet':'No backup for '+bkAgeDays()+' days'}</span><button class="lnk" id="bkgo">Back up</button><button class="lnk mut" id="bkno" aria-label="Remind me later">Later</button></div>`:''}
-  <nav class="hsc">${[['#mistakes','✕','Mistakes',Object.keys(mistDB()).filter(id=>QBY[id]).length||''],['#gpairs','文','Grammar pairs',''],['#mock','模','Mock exam',''],['#road','道','Road',''],['#search','<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>','Search','']].map(([h,i,l,n])=>`<a href="${h}" class="hsl"><span class="hsi ja">${i}</span><span>${l}</span>${n?`<small class="mut">${n}</small>`:''}</a>`).join('')}</nav>
+  <nav class="hsc">${[['#mistakes','✕','Mistakes',Object.keys(mistDB()).filter(id=>QBY[id]).length||''],['#gpairs','文','Grammar pairs',''],['#mock','模','Mock exam',''],['#road','道','Road','']].map(([h,i,l,n])=>`<a href="${h}" class="hsl"><span class="hsi ja">${i}</span><span>${l}</span>${n?`<small class="mut">${n}</small>`:''}</a>`).join('')}</nav>
   <details class="hsec"><summary>Study details 学習</summary>${todayCard(buildQueue('mixed'))}</details>
   <div class="hq"><button class="btn ghost" id="qqs">${ICONS.bolt} Quick quiz <small class="mut">10 questions</small></button>${missed.length?`<button class="btn ghost" id="qms">${ICONS.redo} Review missed <small class="mut">${missed.length}</small></button>`:''}</div>
   <details class="hsec"><summary>Today's goal & stats</summary><section class="hero2">
@@ -101,21 +101,13 @@ function home(){
   <div class="secgrid">${SECTIONS.map((sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null;
     return `<button class="seccard s${i}" data-sec="${esc(sec)}"><span class="sg">${SEC_INFO[sec].glyph}</span><span class="stx"><b>${sec}</b><small>${SEC_INFO[sec].en}</small></span>
      <span class="smeta"><span>${n} questions</span><span>${p===null?'not tried':p+'% · '+x.k+'/'+x.a}</span></span><span class="sbar"><i style="width:${p||0}%"></i></span></button>`}).join('')}</div></details>
-  <details class="hsec"><summary>Shortcuts</summary>
-  <div class="quick">
-   <button class="qcard" id="qq"><span class="qi">${ICONS.bolt}</span><b>Quick quiz</b><small>10 random questions</small></button>
-   <button class="qcard" id="qm" ${missed.length?'':'disabled'}><span class="qi">${ICONS.redo}</span><b>Review missed</b><small>${missed.length} question${missed.length===1?'':'s'}</small></button>
-   <a class="qcard" href="#vocab"><span class="qi">語</span><b>Words</b><small>${unknown} to learn</small></a>
-   <a class="qcard" href="#kanji"><span class="qi">漢</span><b>Kanji</b><small>${K.length} kanji · look-alikes</small></a>
-   <a class="qcard" href="#similar"><span class="qi">似</span><b>Look-alikes</b><small>${SIM.length} groups</small></a>
-  </div></details>
   <a class="hrow" href="#tips"><span>${ICONS.bulb}</span><b>読解 Tips</b><small class="mut">Workflow, question types, signal words, traps</small><span class="chev">${ICONS.chev}</span></a>
   <p class="ver">JLPT N1 Reviewer · ${APP_VERSION}</p>`;
   if($('#bkgo')){$('#bkgo').onclick=()=>bkExport().then(ok=>{if(ok)home()});$('#bkno').onclick=()=>{store.set('bkSnooze',Date.now()+3*864e5);$('#bkrem').remove()}}
   $('#gm').onclick=()=>{store.set('goal',Math.max(5,goal-5));home()};$('#gp').onclick=()=>{store.set('goal',Math.min(200,goal+5));home()};
   const o=store.get('quizOpts',{cat:'',shuffle:true,n:10,autoplay:false});
-  $('#qq').onclick=()=>{nav('quiz/play',()=>{start(smartPick(Q,10,'all'),{...o,shuffle:true},false,10);S.rkey='all'})};
-  $('#qm').onclick=()=>{nav('quiz/play',()=>start(shuffle(Q.filter(q=>missed.includes(q.id))),o,true))};$('#qqs').onclick=()=>$('#qq').click();if($('#qms'))$('#qms').onclick=()=>$('#qm').click();
+  $('#qqs').onclick=()=>{nav('quiz/play',()=>{start(smartPick(Q,10,'all'),{...o,shuffle:true},false,10);S.rkey='all'})};
+  if($('#qms'))$('#qms').onclick=()=>{nav('quiz/play',()=>start(shuffle(Q.filter(q=>missed.includes(q.id))),o,true))};
   app.querySelectorAll('.seccard').forEach(b=>b.onclick=()=>{const sec=b.dataset.sec;store.set('quizOpts',{...o,cats:[sec]});nav('quiz/play',()=>{start(smartPick(Q.filter(q=>secOf(q)===sec),o.n||10,sec),{...o,cat:sec,shuffle:true},false,o.n||10);S.rkey=sec})});
   if(store.get('wordsFilter',null)===null)store.set('wordsFilter',false);
 }
