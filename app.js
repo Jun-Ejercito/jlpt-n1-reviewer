@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v130';
+const APP_VERSION='v131';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -88,7 +88,7 @@ function home(){
   <details class="hsec"><summary>Study details 学習</summary>${todayCard(buildQueue('mixed'))}</details>
   <div class="hq"><button class="btn ghost" id="qqs">${ICONS.bolt} Quick quiz <small class="mut">10 questions</small></button>${missed.length?`<button class="btn ghost" id="qms">${ICONS.redo} Review missed <small class="mut">${missed.length}</small></button>`:''}</div>
   <details class="hsec"><summary>Today's goal & stats</summary><section class="hero2">
-   <div class="hero-txt"><h1 class="htitle">今日も一歩ずつ。</h1><p class="mut sm">One step at a time toward N1 · ${Q.length} questions · ${V.length} words · ${K.length} kanji</p>
+   <div class="hero-txt"><h1 class="htitle">今日も一歩ずつ。</h1><p class="mut sm">${Q.length} questions · ${V.length} words · ${K.length} kanji</p>
     ${last&&lastName?`<a class="btn ghost pill-btn" href="#${esc(last)}">${ICONS.play} Continue · ${lastName}</a>`:`<a class="btn ghost pill-btn" href="#quiz">${ICONS.play} Start studying</a>`}</div>
    <div class="hero-ring">${ring(pct(today,goal),`${today}<span>/${goal}</span>`,'today',112)}
     <div class="goalctl"><button class="btn sm ghost" id="gm" aria-label="Lower daily goal">−</button><span class="mut sm">goal</span><button class="btn sm ghost" id="gp" aria-label="Raise daily goal">＋</button></div></div>
@@ -101,7 +101,7 @@ function home(){
   <div class="secgrid">${SECTIONS.map((sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null;
     return `<button class="seccard s${i}" data-sec="${esc(sec)}"><span class="sg">${SEC_INFO[sec].glyph}</span><span class="stx"><b>${sec}</b><small>${SEC_INFO[sec].en}</small></span>
      <span class="smeta"><span>${n} questions</span><span>${p===null?'not tried':p+'% · '+x.k+'/'+x.a}</span></span><span class="sbar"><i style="width:${p||0}%"></i></span></button>`}).join('')}</div></details>
-  <a class="hrow" href="#tips"><span>${ICONS.bulb}</span><b>読解 Tips</b><small class="mut">Workflow, question types, signal words, traps</small><span class="chev">${ICONS.chev}</span></a>
+  <a class="hrow" href="#tips"><span>${ICONS.bulb}</span><b>読解 Tips</b><span class="chev">${ICONS.chev}</span></a>
   <p class="ver">JLPT N1 Reviewer · ${APP_VERSION}</p>`;
   if($('#bkgo')){$('#bkgo').onclick=()=>bkExport().then(ok=>{if(ok)home()});$('#bkno').onclick=()=>{store.set('bkSnooze',Date.now()+3*864e5);$('#bkrem').remove()}}
   $('#gm').onclick=()=>{store.set('goal',Math.max(5,goal-5));home()};$('#gp').onclick=()=>{store.set('goal',Math.min(200,goal+5));home()};
@@ -267,7 +267,6 @@ function answer(k,j=0){
   renderAnswered(j,true);
   if(q.audio&&S.opts.autoplay)play(q.audio);
 }
-/* v118 post-answer view: verdict → 正解 card (word, meaning, key point) → Your answer card (if wrong) → completed sentence → teacher → More */
 function ansSplit(q){const ex=q.explain,raw=String(ex?ex.answer_note:q.explanation_en||'').trim(),E=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   let t=raw;const ws=[q.answer_word,q.choices[q.answer]].filter(Boolean).map(String).sort((a,b)=>b.length-a.length);
   for(const w of ws){const m=t.match(new RegExp('^'+E(w)+'な?\\s*(?:[（(][^)）]{0,30}[)）])?\\s*(?:means\\b|[:：—–=]|is\\b)?\\s*'));if(m&&m[0].trim().length>w.length-1&&t.length>m[0].length){t=t.slice(m[0].length);break}}
@@ -277,35 +276,38 @@ function ansSplit(q){const ex=q.explain,raw=String(ex?ex.answer_note:q.explanati
   if(stripped&&!isOrderQ(q)&&secOf(q)!=='読解'){const c=first.match(/^([^:;：]{1,70}?)\s*[:;：]\s*(.+)$/);if(c){mean=c[1];key=c[2]}else if(first.length<=60&&!/[\u3040-\u9fff]/.test(first.replace(/\([^)]*\)/g,''))){mean=first.replace(/[.。]\s*$/,'');key=''}}
   if(!key&&rest){const s2=rest.match(/^[^.。]+[.。]?/)[0];key=s2;return{mean,key,rest:rest.slice(s2.length).trim()}}
   return{mean,key,rest}}
-function orowHTML(q,o,wrongCard){const cn=(q.choice_notes||{})[o.key]||null;
+function otherItems(q){const keys=corder(q).filter(ck=>String(ck)!==String(q.answer)),fromEx={};
+  (q.explain&&q.explain.others||[]).forEach(o=>fromEx[String(o.key)]=o);
+  return keys.map(ck=>fromEx[String(ck)]||{key:ck,note:'',fake:false})}
+function orowHTML(q,o,picked){const cn=(q.choice_notes||{})[o.key]||null;
   const fake=cn?/not a real word|wrong reading|does not connect|not natural|not a (common|natural|correct)/.test(cn.note)&&!cn.example_ja:o.fake;
   const ls=lemmaSplit(stripW(cn?(cn.meaning_en&&cn.meaning_en.trim()!==String(q.choices[o.key]).trim()?cn.meaning_en:''):(o.form?o.form+' ':'')+o.note,q.choices[o.key],cn&&cn.reading),q.choices[o.key]);
   let mean=ls.gloss;const form=cn&&cn.form?`<span class="of">${esc(cn.form)}</span> `:'';
   // the parsed explanation note often carries a usage hint, e.g. "view (見晴らしのいい部屋)": use it when it extends the meaning
   const on=o.note&&!o.fake?String(o.note):'';if(on&&mean&&on.startsWith(mean.trim())&&on.length>mean.trim().length)mean=on;else if(!mean&&on)mean=on;
   let note=cn&&cn.note&&!/^\s*wrong\s*$/i.test(cn.note)?cn.note:'';
-  if(wrongCard&&!note&&mean&&!fake){const am=ansSplit(q).mean;note='Doesn’t fit here: the sentence needs '+(am?'“'+am.replace(/\s*\(.*$/,'')+'”':'「'+q.answer_word+'」')+'.'}
+  if(picked&&!note&&mean&&!fake){const am=ansSplit(q).mean;note='Doesn’t fit here: the sentence needs '+(am?'“'+am.replace(/\s*\(.*$/,'')+'”':'「'+q.answer_word+'」')+'.'}
   if(note&&mean&&note.trim()===mean.trim())note='';
-  return `<div class="orow${fake?' fake':''}">${wrongCard?'':`<span class="badge">${esc(dk(q,o.key))}</span>`}<div class="obody"><div class="oline">${wrongCard?'':`<span class="ow">${choiceHTML(q,o.key,true)}</span>`}${mean?`<span class="on2">${form}${wrongCard?'':'— '}${furiText(rmap(q,mean))}${ls.lem?` <small class="olem mut ja">(${furiText(ls.lem)})</small>`:''}</span>`:''}${note?`<span class="onote">${furiText(rmap(q,note))}</span>`:''}</div>
+  return `<div class="orow${fake?' fake':''}${picked?' yours':''}"><span class="badge">${esc(dk(q,o.key))}</span><div class="obody"><div class="oline"><span class="ow">${choiceHTML(q,o.key,true)}</span>${picked?'<span class="ytag">Your answer</span>':''}${mean?`<span class="on2">${form}— ${furiText(rmap(q,mean))}${ls.lem?` <small class="olem mut ja">(${furiText(ls.lem)})</small>`:''}</span>`:''}${note?`<span class="onote">${furiText(rmap(q,note))}</span>`:''}</div>
    ${cn&&cn.example_ja?`<div class="oex"><span class="rei">例</span><div><div class="ja">${furi&&cn.example_ja_ruby?cn.example_ja_ruby:esc(cn.example_ja)}</div><div class="oen">${esc(cn.example_en)}</div></div></div>`:''}</div></div>`}
+/* v131 post-answer view: verdict → 正解 → choices → Other choices (all incorrect) → sentence → tip/example → teacher */
 function fbHTML(q,k,ok,sent){const ex=q.explain,A=ansSplit(q),ord=isOrderQ(q),rd=secOf(q)==='読解',kr=/読み|reading \(/.test(q.category)&&secOf(q)==='文字・語彙';
   const aw=String(q.answer_word||''),ac=String(q.choices[q.answer]||''),sameW=aw===ac||ord||rd;
-  const others=ex?ex.others.slice().sort((a,b)=>corder(q).indexOf(String(a.key))-corder(q).indexOf(String(b.key))):[];
-  const mine=ok?null:(others.find(o=>String(o.key)===String(k))||{key:k,note:'',fake:false}),rest=others.filter(o=>!mine||String(o.key)!==String(mine.key));
+  const items=otherItems(q);
   const word=kr?`<span class="aw ja">${F(q,'answer_word')}</span><span class="ard ja">${esc(ac)}</span>`:`<span class="aw ja${rd?' long':''}">${rd?choiceHTML(q,q.answer,true):sameW?F(q,'answer_word'):choiceHTML(q,q.answer,true)}</span>${!sameW?`<span class="mut sm ja">(${F(q,'answer_word')})</span>`:''}`;
+  const others=items.length?`<div class="others dsc${isLongQ(q)?' usage':''}"><span class="lbl">Other choices</span>${items.map(o=>orowHTML(q,o,!ok&&String(o.key)===String(k))).join('')}</div>`:'';
+  const asent=rd||ord&&!q.complete_sentence?'':`<div class="asent"${q.audio?` data-a="${esc(q.audio)}"`:''}><p class="ja sent">${sent}</p><p class="mut sm en">${esc(q.complete_sentence_en)}</p></div>`;
   return `<div class="card fb ${ok?'is-ok':'is-bad'}">
   <div class="fbh"><div class="verdict">${ok?'<span class="vi">✓</span> Correct':'<span class="vi">✕</span> Incorrect'}</div></div>
   <div class="acard"><div class="ahd"><span class="badge ok">正解 ${esc(dk(q,q.answer))}</span>${word}${rd||ord?'':`<span class="mut sm">${esc(q.answer_romaji)}</span>`}</div>
    ${ord?orderAnsHTML(q):''}${A.mean?`<p class="amean">${furiText(rmap(q,A.mean))}</p>`:''}${A.key?`<p class="akey">${furiText(rmap(q,A.key))}</p>`:''}</div>
-  ${ok?'':`<div class="ycard"><div class="ahd"><span class="badge bad">Your answer ${esc(dk(q,k))}</span><span class="aw ja${rd?' long':''}">${choiceHTML(q,k,true)}</span></div>${ex?orowHTML(q,mine,true):''}</div>`}
-  ${rd||ord&&!q.complete_sentence?'':`<div class="asent"${q.audio?` data-a="${esc(q.audio)}"`:''}><p class="ja sent">${sent}</p><p class="mut sm en">${esc(q.complete_sentence_en)}</p></div>`}
-  ${q.teacher?teacherHTML(q,ok?null:k):''}
-  <details class="more"><summary><span class="lbl">More</span><small class="mut">${[rest.length?'other choices':'',q.example_ja?'example':'',ex&&ex.tip?'tip':'',A.rest?'explanation':'',rd?'sentence':''].filter(Boolean).join(' · ')}</small></summary>
-  ${rd?`<p class="ja sent">${sent}</p><p class="mut sm en">${esc(q.complete_sentence_en)}</p>`:''}
-  ${A.rest?`<p class="anote">${furiText(rmap(q,A.rest))}</p>`:''}
-  ${rest.length?`<div class="others dsc${isLongQ(q)?' usage':''}"><span class="lbl">Other choices</span>${rest.map(o=>orowHTML(q,o,false)).join('')}</div>`:''}
+  <div class="fbch"></div>
+  ${others}
+  ${asent}
   ${ex&&ex.tip?`<p class="tip">💡 <b>Tip</b> ${furiText(rmap(q,ex.tip))}</p>`:''}
-  ${q.example_ja?`<div class="ex tight"><span class="lbl">Example 例文</span><div class="ja">${F(q,'example_ja')}</div><div class="mut sm">${esc(q.example_en)}</div></div>`:''}</details></div>`}
+  ${q.example_ja?`<div class="ex tight"><span class="lbl">Example 例文</span><div class="ja">${F(q,'example_ja')}</div><div class="mut sm">${esc(q.example_en)}</div></div>`:''}
+  ${A.rest?`<p class="anote">${furiText(rmap(q,A.rest))}</p>`:''}
+  ${q.teacher?teacherHTML(q,ok?null:k):''}</div>`}
 function renderAnswered(j,anim){
   const q=S.list[S.i+j],k=S.ans[j],ok=k===String(q.answer),box=$('#gq'+j),[st,n]=S.steps[S.si];
   box.querySelectorAll('.choice').forEach(b=>{b.classList.add('dis');b.setAttribute('aria-disabled','true');b.querySelector('.cv').innerHTML=choiceHTML(q,b.dataset.k,true);
@@ -316,6 +318,7 @@ function renderAnswered(j,anim){
   const gw=box.querySelector('.gw');if(gw){const d=gw.querySelector('details');gw.innerHTML=guideHTML(q,true,d&&d.open)}
   app.querySelectorAll(`mark.ks[data-qs~="${q.id}"]`).forEach(m=>m.classList.add('on'));
   box.querySelector('.fbw').innerHTML=fbHTML(q,k,ok,sent);
+  {const slot=box.querySelector('.fbch'),ch=box.querySelector('.choices');if(slot&&ch)slot.replaceWith(ch)}
   if(q.teacher)bindTeacher(box.querySelector('.tch'),q,ok?null:k);
   const done=Object.keys(S.ans).length>=n;
   if(done){$('.qprog div').style.width=`${(S.si+1)*100/S.steps.length}%`;
@@ -463,7 +466,7 @@ function renderWL(box){const pid=+box.dataset.p,P=Q.find(x=>x.id===pid);if(!P)re
    if(hf){const rk=i=>G[i][5]?0:G[i][4]?1:2;ids=ids.map((i,n)=>[i,n]).sort((a,b)=>rk(a[0])-rk(b[0])||a[1]-b[1]).map(a=>a[0])}
    box.querySelector('.wlb').innerHTML=`<div class="wlc"><label><input type="checkbox" class="wk"${ko?' checked':''}> Kanji words only</label><label><input type="checkbox" class="wh2"${hf?' checked':''}> Hard words first</label></div>
    <ul class="wll">${ids.map(i=>{const [w,r,p,g,vw,rare]=G[i];return `<li class="wli${vw?' n1':rare?' rare':''}" data-g="${i}" data-s="${esc(w)}" data-r="${esc(r)}"><span class="wlw ja">${esc(w)}</span><span class="wlr">${r&&r!==w?esc(r):''}</span><span class="wlg">${esc(g)}</span>${vw?'<i class="mk">★</i>':rare?'<i class="mk">◆</i>':''}</li>`}).join('')}</ul>
-   <p class="mut sm wlk">★ in your N1 word bank · ◆ less common word · tap a row for details</p>`;
+   <p class="mut sm wlk">★ in your N1 word bank · ◆ less common word</p>`;
    box.querySelector('.wk').onchange=e=>{store.set('wlKanji',e.target.checked);renderWL(box)};box.querySelector('.wh2').onchange=e=>{store.set('wlHard',e.target.checked);renderWL(box)}})}
 document.addEventListener('click',e=>{let w=e.target.closest&&e.target.closest('#app .w[data-g],.wli');if(w&&w.closest('.tsg:not(.cur)'))w=null;
   if(w){e.preventDefault();showWord(w);return}
@@ -580,7 +583,7 @@ function deck(kind,focus){
    <div class="flip" id="fc"><div class="face front" id="ff"></div><div class="face backf" id="fbk"></div></div></div>
   <div class="cgrade" role="group" aria-label="Grade this card"><button class="gb ag" data-g="1">Again</button><button class="gb un" data-g="2">Unsure</button><button class="gb kn" data-g="3">Know</button></div>
   <div class="cnav"><button class="nb" id="pv" aria-label="Previous">←</button><span class="pos" id="cnt" aria-live="polite"></span><button class="nb" id="nx" aria-label="Next">→</button><button class="nb shb" id="sh" aria-label="Shuffle" title="Shuffle">${ICON.shuffle}</button></div>
-  <p class="cprog" id="cpg"></p>${showHint?`<p class="taphint">${isV?'Tap to flip · swipe → know · ← don\'t know':'Tap to flip · swipe to move'}</p>`:''}`;
+  <p class="cprog" id="cpg"></p>`;
   fitCard();if(showHint)store.set('hintSeen_'+kind,true);
   const match=(x,t)=>!t||(isV?[x.word,x.reading,x.romaji,x.meaning_en]:[x.kanji,...x.onyomi,...x.kunyomi,x.meaning_en,...(x.common_words||[])]).join(' ').toLowerCase().includes(t);
   const vs=()=>store.get('vocabStatus',{});
@@ -889,12 +892,12 @@ function studyHome(){const q=buildQueue('mixed'),qw=buildQueue('words'),qk=build
   ${todayCard(q,false)}
   <div class="card stmodes"><button class="btn primary full" id="sm">▶ Mixed session <small>${q.items.length} cards</small></button>
    <div class="two"><button class="btn" id="sw">語 Words only <small>${qw.items.length}</small></button><button class="btn" id="sk">漢 Kanji only <small>${qk.items.length}</small></button></div></div>
-  <div class="card"><h3>Session size</h3><p class="mut sm">New cards per session — no daily limit. When a session ends, tap “Keep going” for the next batch.</p><div class="lim ssz">${[10,20,30,50].map(n=>`<button class="btn sm${cfg.ss===n?' primary':' ghost'}" data-n="${n}">${n}</button>`).join('')}</div>
-   <p class="mut sm">Reviews always come first and are never capped. Words you miss in the quiz are added as priority cards.</p></div>`;
+  <div class="card"><h3>Session size</h3><div class="lim ssz">${[10,20,30,50].map(n=>`<button class="btn sm${cfg.ss===n?' primary':' ghost'}" data-n="${n}">${n}</button>`).join('')}</div>
+   </div>`;
   $('#sm').onclick=()=>location.hash='study/mixed';$('#sw').onclick=()=>location.hash='study/words';$('#sk').onclick=()=>location.hash='study/kanji';
   app.querySelectorAll('.ssz button').forEach(b=>b.onclick=()=>{store.set('srsCfg',{ss:+b.dataset.n});studyHome()})}
 function todayCard(q,cta=true){const mins=Math.max(1,Math.ceil((q.due*10+(q.nw+q.nk)*25)/60)),sk=streak();
-  return `<div class="card today"><div class="td-h"><span class="td-k">今日</span><div><b>Today's study</b><small class="mut">spaced repetition · active recall</small></div></div>
+  return `<div class="card today"><div class="td-h"><span class="td-k">今日</span><div><b>Today's study</b></div></div>
    <div class="td-n"><div><b>${q.due}</b><small>due</small></div><div><b>${q.avail}</b><small>new avail.</small></div><div><b>${sk}🔥</b><small>streak</small></div><div><b>~${q.items.length?mins:0}</b><small>min</small></div></div>
    ${q.pri?`<p class="sm td-p">🎯 ${q.pri} word${q.pri>1?'s':''} from quiz mistakes queued</p>`:''}
    ${cta?`<div class="td-a"><a class="btn primary" id="tdgo" href="#study/mixed">${q.items.length?'▶ Start':'✓ All done — study more'}</a><a class="btn ghost" href="#study">Options</a></div>`:''}</div>`}
@@ -905,7 +908,7 @@ function studyDone(){const r=SS?SS.res:{1:0,2:0,3:0,4:0},n=r[1]+r[2]+r[3]+r[4];
    ${(()=>{const nq=buildQueue(SS?SS.mode:'mixed');return nq.items.length?`<p class="sm">${nq.due?nq.due+' due · ':''}${nq.avail} new cards still available</p><div class="td-a"><button class="btn primary" id="kgo">Keep going → next ${Math.min(nq.items.length,nq.due+srsCfg().ss)}</button></div>`:''})()}
    ${tdAfterStudy(SS&&SS.mode,n)}<div class="td-a"><a class="btn${n?'':' primary'}" href="#home">Home</a><a class="btn" href="#study">Study options</a></div></div>`;
   const kg=$('#kgo');if(kg)kg.onclick=()=>studyStart(SS?SS.mode:'mixed')}
-function pkHint(){return store.get('peekSeen',0)?'':'<p class="pkh mut sm">Tap card to peek</p>'}
+function pkHint(){return ''}
 function pkWord(v,mean){const hk=hasKanji(v.word),r=hk?`<span class="ja">${esc(v.reading)}</span>`:'',m=mean?`<span class="pkm">${hk?' · ':''}${esc(v.meaning_en)}</span>`:'';return `${pkHint()}<div class="speek" id="pk" hidden aria-live="polite"><div class="pkw ja">${hk&&v.word_ruby?v.word_ruby:esc(v.word)}</div>${r||m?`<p class="pkr">${r}${m}</p>`:''}</div>`}
 function frontHTML(it){const k=it.key,isW=k[0]==='w',t=it.type;
   if(isW){const v=VBY[+k.slice(1)];
@@ -965,8 +968,8 @@ const GBTNS=[[4,'Easy'],[3,'Good'],[2,'Hard'],[1,'Again']];
 function reveal(it,auto){if(SS.shown)return;closePeek();SS.shown=true;{const t=document.activeElement;if(t&&t.id==='ty')t.blur()}requestAnimationFrame(()=>{if(window.scrollY>0&&$('#sc'))window.scrollTo(0,0)});const db=srsDB(),st=db[it.key];
   const sc=$('#sc');sc.classList.add('revealed');sc.querySelector('.sback').innerHTML=(auto===true?'<p class="verd ok">✓ Correct</p>':auto===false?'<p class="verd bad">✕ Not quite</p>':'')+backHTML(it);
   const sug=auto===true?3:auto===false?1:0;
-  $('#sbar').innerHTML=`<div class="grades">${GBTNS.map(([g,l])=>`<button class="gbtn g${g}${sug===g?' sug':''}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('')}</div>${SS.tip?'<p class="swtip" aria-hidden="true">Tip: swipe ← Know · → Not sure · ↑↓ Don\'t know</p>':''}`;
-  if(SS.tip){SS.tip=false;setTimeout(()=>{const t=document.querySelector('.swtip');if(t)t.classList.add('gone')},3500)}
+  $('#sbar').innerHTML=`<div class="grades">${GBTNS.map(([g,l])=>`<button class="gbtn g${g}${sug===g?' sug':''}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('')}</div>`;
+  if(SS.tip)SS.tip=false;
   app.querySelectorAll('.gbtn').forEach(b=>b.onclick=()=>grade(it,+b.dataset.g));
   const mn=$('#mn');if(mn)mn.onchange=()=>{const n=store.get('srsNote',{});n[it.key]=mn.value;store.set('srsNote',n)};
   if(it.key[0]==='w'&&store.get('srsSpeak',false))say(VBY[+it.key.slice(1)].word);
@@ -1125,7 +1128,7 @@ function mistakesView(){const m=mistDB(),f=store.get('mistF','');
   <div class="mfil">${seg3('mf',[['','All'],...SECTIONS.map(s=>[s,SEC_INFO[s].glyph+' '+s])],f)}</div>
   ${(()=>{const t=dn(),due=rows.filter(q=>m[q.id].d<=t).length;return (due?`<button class="btn primary full" id="mdv">↺ Review due <small>${due}</small></button>`:'')+(rows.length?`<button class="btn ${due?'ghost':'primary'} full" id="mrv">Review all <small>${rows.length}</small></button>`:'')})()}
   ${(()=>{const a=rcAll().length,d=rcDue().length;return a?`<a class="hrow rcrow" href="#recall"><span>思</span><b>Recall cards</b><small class="mut">${d?d+' due · ':''}${a} scheduled</small><span class="chev">${ICONS.chev}</span></a>`:''})()}
-  <a class="hrow rcrow" href="#drills"><span>弱</span><b>Weak-point drills</b><small class="mut">10-question drills on your weakest spots</small><span class="chev">${ICONS.chev}</span></a>
+  <a class="hrow rcrow" href="#drills"><span>弱</span><b>Weak-point drills</b><span class="chev">${ICONS.chev}</span></a>
   <p class="mut sm mhint">${all?`${all} question${all>1?'s':''} · reviewed after 1 · 3 · 7 days, then removed`:'No mistakes yet. Questions you answer wrong appear here.'}</p>
   <div class="mlist">${rows.map(q=>{const e=m[q.id];return `<div class="mrow"><a class="mra" href="#rq/${q.id}"><span class="mg ja">${secGlyph(q)}</span><span class="mtx"><span class="ja">${furiText(qSnip(q))}</span><small class="mut">${esc(q.category)} · 正解 <span class="ja">${furiText(q.answer_word)}</span></small></span>
     <span class="mst"><span class="${e.l?'t-ok':'t-bad'}">${e.l?'✓':'✕'}</span><small class="mut">${e.d<=dn()?'<b class="mdue">due</b>':'in '+(e.d-dn())+'d'} · ×${e.n}</small></span></a><button class="mrm" data-id="${q.id}" aria-label="Remove from notebook" title="Remove">✕</button></div>`}).join('')}</div>`;
@@ -1219,7 +1222,7 @@ function mockView(){clearInterval(MT);const H=store.get('mocks',[]);
   <div class="card mkc"><p class="mut sm">言語知識（文字・語彙・文法）・読解 · N1 question-type proportions · no feedback until the end. 聴解 is not included.</p>
   <button class="mko" data-f="1"><b>Full mock</b><small>~${MOCK_N} questions · ${Math.round(110*MOCK_N/MOCK_N)} min</small></button>
   <button class="mko" data-f="0"><b>Mini mock</b><small>~${MOCK_T.reduce((a,[,n])=>a+Math.max(1,Math.round(n/2)),0)} questions · ~${Math.round(110*MOCK_T.reduce((a,[,n])=>a+Math.max(1,Math.round(n/2)),0)/MOCK_N)} min</small></button>
-  <p class="mut sm">Time is scaled from the real 110 min for ~70 items, so passages may make it slightly longer.</p></div>
+</div>
   ${H.length?`<h2 class="sec-t">History</h2><div class="card">${mockChart(H)}<div class="mkh">${H.slice(-6).reverse().map(h=>`<div class="mkhr"><span>${esc(h.d)}</span><span class="mut sm">${h.full?'Full':'Mini'}</span><b>${h.tot}<small>/120</small></b></div>`).join('')}</div></div>`:''}`;
   app.querySelectorAll('.mko').forEach(b=>b.onclick=()=>{if(M&&!M.done&&!confirm('Discard the unfinished mock?'))return;const full=b.dataset.f==='1',L=mockPick(full);
     M={full,ids:L.map(q=>q.id),ans:{},si:0,secs:Math.round(110*60*L.length/MOCK_N),done:false};M.end=Date.now()+M.secs*1000;mSave();location.hash='mock/play'})}
@@ -1381,7 +1384,7 @@ function dayPlan(){const D=daysLeft(),Dn=Math.max(1,D>14?D-7:D),att=store.get('q
 function fmtExam(d){const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
 function planHTML(){const p=dayPlan();return `<div class="card plan"><div class="plh"><b class="pld">${p.D<=0?'Exam day':p.D}</b><span>${p.D<=0?'がんばって！':`day${p.D===1?'':'s'} left`}<small class="mut">JLPT N1 · ${esc(fmtExam(p.date))}</small></span></div>
   <div class="plr">${p.rows.map(([en,ja,d,t])=>{const ok=d>=t;return `<div class="pli${ok?' ok':''}"><span class="plk">${ok?'✓':''}</span><span class="plt">${en} <small class="mut ja">${ja}</small></span><span class="pln">${d}<small class="mut"> / ${t}</small></span><span class="plb"><i style="width:${t?Math.min(100,d*100/t):100}%"></i></span></div>`}).join('')}</div>
-  <p class="mut sm plx">${p.unseenQ} questions and ${p.unseenC} cards left, spread over ${p.D>14?'the days before the final review week':'the days left'}.</p></div>`}
+</div>`}
 const TD_STEPS=[['Reviews','復習'],['Quiz','問題'],['New cards','新しい']];
 function tdDots(step){return `<span class="tdots" aria-label="Step ${Math.min(step+1,3)} of 3">${[0,1,2].map(i=>`<i class="${i<step?'done':i===step?'on':''}"></i>`).join('')}</span>`}
 function todayBtn(){const t=tdState(),q=buildQueue('mixed'),nw=q.items.length-q.due;
