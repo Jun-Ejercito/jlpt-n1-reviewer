@@ -195,9 +195,10 @@ mark.hl{background:linear-gradient(transparent 60%,var(--accent-soft) 60%);color
 .tested{border-bottom:2px dotted var(--accent);font-weight:700}
 
 /* ===== New question types ===== */
-.qhint{margin:var(--s2) 0 0;font-size:.85em;color:var(--indigo);font-weight:500}
+.qhint{margin:0 0 var(--s2);font-size:.78em;color:var(--mut);font-weight:400;line-height:1.4;letter-spacing:.01em}
 .uword{font-size:2.4em;font-weight:700;text-align:center;margin:var(--s3) 0 0;line-height:1.3}
-.uword+.qhint{text-align:center}
+/* v130: keep the empty gap the hint used to occupy between the stem and the choices */
+.qcardq:has(.qhint) .q,.qcardq:has(.qhint) .uword{margin-bottom:calc(var(--s2) + 23px)}
 .choices.usage{grid-template-columns:1fr!important}
 .choices.usage .choice{font-size:1.02em;line-height:2;align-items:flex-start;min-height:0}
 .choices.usage .choice .ck{margin-top:6px}

@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v129';
+const APP_VERSION='v130';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -208,20 +208,21 @@ function passageHTML(q,open){if(!q.passage&&!q.passage_title)return'';const t=q.
   if(!q.passage)return `<p class="ptitle">📄 ${t}</p>`;
   const P=q.passage_w?q:q.pref?Q.find(x=>x.id===q.pref):null;
   return `<details class="passage"${open||(S&&S.passOpen)?' open':''}><summary>📄 ${t||'Passage 本文'}</summary>${P&&P.wl?`<details class="wlist" data-p="${P.id}"><summary>📖 Word list <span class="mut">· ${P.wl.length} words</span></summary><div class="wlb"></div></details>`:''}<div class="ptext ja">${chuuryaku((P?(furi?P.passage_w_ruby:P.passage_w):furi&&q.passage_ruby?q.passage_ruby:esc(q.passage)).replace(/\[(\d+)\]/g,'<b class="blank num">［$1］</b>'))}</div></details>`}
+function qHint(t){return t?`<p class="qhint">${t}</p>`:''}
 function orderQHTML(q){let i=0;const body=F(q,'question').replace(/_{3,}|★/g,m=>m==='★'?'<b class="slot star">★</b>':'<b class="slot"></b>'.repeat(Math.max(1,Math.round(m.length/5))));
-  return `<p class="q">${body}</p><p class="qhint">Arrange the four parts in order — choose the one that goes in ★</p>`}
+  return `${qHint('Arrange the four parts in order — choose the one that goes in ★')}<p class="q">${body}</p>`}
 function orderAnsHTML(q){let si;const sl=q.question.match(/_{3,}|★/g)||[];si=sl.indexOf('★');if(si<0||String(q.correct_order[si])!==String(q.answer))si=q.correct_order.map(String).indexOf(String(q.answer));
   return `<div class="order"><span class="lbl">Correct order 正しい順番</span><div class="osegs">${q.correct_order.map((k,j)=>`<span class="oseg${j===si?' star':''}">${j===si?'<i>★</i>':''}<span class="badge">${esc(k)}</span> ${furi&&q.choices_ruby&&q.choices_ruby[k]?q.choices_ruby[k]:esc(q.choices[k])}</span>${j<q.correct_order.length-1?'<span class="arr">→</span>':''}`).join('')}</div></div>`}
 function questionHTML(q){
   if(isOrderQ(q))return orderQHTML(q);
-  if(isUsageQ(q))return `<div class="uword">${esc(q.question)}</div><p class="qhint">Choose the sentence that uses this word correctly</p>`;
-  if(isParaQ(q)&&q.question_hl)return `<p class="q">${hlHTML(q.question_hl,q.question_hl_ruby)}</p><p class="qhint">Choose the closest meaning to the highlighted word</p>`;
+  if(isUsageQ(q))return qHint('Choose the sentence that uses this word correctly')+`<div class="uword">${esc(q.question)}</div>`;
+  if(isParaQ(q)&&q.question_hl)return qHint('Choose the closest meaning to the highlighted word')+`<p class="q">${hlHTML(q.question_hl,q.question_hl_ruby)}</p>`;
   if(isKanjiQ(q)&&q.question_tested){const t=furi&&q.question_tested_ruby?q.question_tested_ruby:q.question_tested.map(esc);
-    return `<p class="q">${(t[0]+'<span class="tested">'+t[1]+'</span>'+t[2]).replace(BLANK,'<b class="blank">（＿＿）</b>')}</p><p class="qhint">Choose the correct kanji for the underlined word</p>`}
+    return qHint('Choose the correct kanji for the underlined word')+`<p class="q">${(t[0]+'<span class="tested">'+t[1]+'</span>'+t[2]).replace(BLANK,'<b class="blank">（＿＿）</b>')}</p>`}
   if(isReadingQ(q)&&!furi&&q.complete_sentence_hl&&q.question.includes(q.answer_word)){const i=q.question.indexOf(q.answer_word);
-    return `<p class="q">${esc(q.question.slice(0,i))}<span class="tested">${esc(q.answer_word)}</span>${esc(q.question.slice(i+q.answer_word.length))}</p><p class="qhint">Choose the correct reading of the underlined word</p>`}
+    return qHint('Choose the correct reading of the underlined word')+`<p class="q">${esc(q.question.slice(0,i))}<span class="tested">${esc(q.answer_word)}</span>${esc(q.question.slice(i+q.answer_word.length))}</p>`}
   const body=(q.question_w?(furi?q.question_w_ruby:q.question_w):furi&&isReadingQ(q)&&q.question_ruby_hide?q.question_ruby_hide:F(q,'question')).replace(BLANK,'<b class="blank">（＿＿）</b>').replace(/\[(\d+)\]/g,'<b class="blank num">［$1］</b>');
-  return `<p class="q">${body}</p>${isReadingQ(q)?'<p class="qhint">Choose the correct reading of the underlined word</p>':''}`}
+  return `${isReadingQ(q)?qHint('Choose the correct reading of the underlined word'):''}<p class="q">${body}</p>`}
 function choiceHTML(q,k,answered){if(answered&&isUsageQ(q)&&q.choices_hl_w&&q.choices_hl_w[k])return hlHTML(q.choices_hl[k],q.choices_hl_w[k]);if(answered&&q.choices_w&&q.choices_w[k])return q.choices_w[k];if(isUsageQ(q)&&q.choices_hl&&q.choices_hl[k])return hlHTML(q.choices_hl[k],q.choices_hl_ruby&&q.choices_hl_ruby[k]);const r=q.choices_ruby&&q.choices_ruby[k];return furi&&r&&(answered||!isKanjiQ(q))?r:esc(q.choices[k])}
 function stepLabel(){const[st,n]=S.steps[S.si];return n>1?`Q${st+1}–${st+n}`:`Q${st+1}`}
 /* v113 reading pace: a timer per 読解 step (passage group or single passage); pauses while the app is hidden.
