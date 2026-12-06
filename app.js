@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v131';
+const APP_VERSION='v132';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -131,7 +131,7 @@ function progress(){
   ${paceHTML()}
   ${srsStatsHTML()}
   <button class="btn danger" id="reset">Reset all progress</button><p class="ver">App version ${APP_VERSION} · ${Q.length} questions · ${V.length} words · ${K.length} kanji</p>`;
-  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
+  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
   wireBackup();
   if($('#pw'))$('#pw').onclick=()=>{const o=store.get('quizOpts',{});nav('quiz/play',()=>start(shuffle(Q.filter(q=>secOf(q)===weak.c)),{...o,cat:weak.c},false))};
 }
@@ -566,86 +566,121 @@ function kanjiDetail(c){
 }
 
 /* ---------- Flashcard deck (words & kanji) ---------- */
+/* v132: slim bar (✕ · N1 WORD · search / note / save · progress), big word, tap-to-reveal reading + meaning boxes,
+   SAMPLE SENTENCE card (あ furigana toggle, 🔊, tap-to-reveal English), Kanji Details sheet, grades Easy–Good–Hard–Again.
+   Grades and swipes reuse the Study screen's (← Good, → Hard, ↑↓ Again, quick-flick thresholds) so the SRS data stays compatible. */
+const DKI={
+ x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ s:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+ e:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l3 3"/></svg>',
+ b:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
+ eye:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'};
+let DKG=null,DKK=null;
+// sample sentence for a word: the linked workbook question's sentence when it contains the word (it has real audio), else the word's own example (read aloud by the device voice)
+function dkSample(v){if(!v)return null;
+  for(const i of v.source_question_ids||[]){const q=QBY[i];if(q&&q.audio&&q.complete_sentence&&q.complete_sentence.includes(v.word)){
+    const hr=String(q.answer_word)===v.word&&q.complete_sentence_hl&&q.complete_sentence_hl_ruby;
+    return {html:hr?`${hr[0]}<mark class="hl">${hr[1]}</mark>${hr[2]}`:F(q,'complete_sentence'),en:q.complete_sentence_en||'',text:q.complete_sentence,audio:q.audio}}}
+  return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:''}:null}
+// Kanji Details: the existing kanji info (look-alikes, memory story, stroke order, readings) in a sheet; Back closes it (one step)
+function kdSheet(list,start){if(!list.length)return;let c=start&&list.includes(start)?start:list[0];
+  const el=document.createElement('div');el.className='psheet kdsheet';el.setAttribute('role','dialog');el.setAttribute('aria-label','Kanji details');
+  const paint=()=>{const x=KBY[c];markKanji(c);
+    el.innerHTML=`<div class="psbg"></div><div class="pspanel kdp"><div class="psh">${list.length>1?`<div class="kdtabs">${list.map(k=>`<button type="button" class="kdtab ja${k===c?' on':''}" data-c="${esc(k)}">${esc(k)}</button>`).join('')}</div>`:'<b>Kanji Details</b>'}<button type="button" class="hb icon psx" aria-label="Close">✕</button></div>
+     <div class="kb">${kHead(x)}${kStats(x)}${kExtra(x)}</div>${x.mnemonic?`<div class="mnc">${storyHTML(c)}</div>`:''}</div>`};
+  paint();document.body.appendChild(el);const raw=()=>el.remove(),close=()=>{raw();ovDrop()};ovOpen(raw);
+  el.addEventListener('click',e=>{if(e.target.closest('.psbg,.psx')){close();return}const t=e.target.closest('.kdtab');if(t&&t.dataset.c!==c){c=t.dataset.c;paint()}})}
+function dkNote(key,done){const cur0=store.get('srsNote',{})[key]||'';
+  const el=document.createElement('div');el.className='psheet dkns';el.setAttribute('role','dialog');el.setAttribute('aria-label','My note');
+  el.innerHTML=`<div class="psbg"></div><div class="pspanel"><div class="psh"><b>My note</b><button type="button" class="hb icon psx" aria-label="Close">✕</button></div>
+   <textarea class="dknt" rows="4" placeholder="Write your own hint…">${esc(cur0)}</textarea><div class="mbtns"><button type="button" class="btn sm primary" data-a="s">Save</button><button type="button" class="btn sm ghost" data-a="c">Cancel</button>${cur0?'<button type="button" class="btn sm ghost" data-a="d">Delete</button>':''}</div></div>`;
+  document.body.appendChild(el);const raw=()=>el.remove(),close=()=>{raw();ovDrop()};ovOpen(raw);
+  el.addEventListener('click',e=>{if(e.target.closest('.psbg,.psx')){close();return}const b=e.target.closest('[data-a]');if(!b)return;
+    if(b.dataset.a!=='c'){const n=store.get('srsNote',{}),t=b.dataset.a==='s'?el.querySelector('textarea').value.trim():'';if(t)n[key]=t;else delete n[key];store.set('srsNote',n)}
+    close();done()})}
 function deck(kind,focus){
   const isV=kind==='vocab',src=isV?V:K,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===kind?DECKS[dkk]:null;
   if(ent){const o=ent.o.map(i=>src[i]).filter(Boolean);if(o.length===src.length)ORDER[kind]=o}
   if(!ORDER[kind])ORDER[kind]=shuffle(src);let data=ORDER[kind];const savedIdx=ent?ent.idx:VS[cur]&&VS[cur].idx;
-  const pos=new Map(src.map((x,i)=>[x,i])),saveOrd=()=>{DECKS[dkk]={kind,o:data.map(x=>pos.get(x)),idx:(DECKS[dkk]||{}).idx||0,hint:(DECKS[dkk]||{}).hint};const ks=Object.keys(DECKS);if(ks.length>30)delete DECKS[ks[0]]};let filt=data,idx=0,flipped=false,onlyUnknown=isV&&store.get('wordsFilter',false);
-  const ICON={filter:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
-    shuffle:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>'};
-  const showHint=ent&&ent.hint!=null?ent.hint:!store.get('hintSeen_'+kind,false);if(!ent||ent.o.length!==src.length)saveOrd();DECKS[dkk].hint=showHint;
-  app.innerHTML=`<div class="ph deck-ph"><h1 class="pt">${isV?'Words 語彙':'Kanji 漢字'}</h1>${isV?'':seg(false)+'<a class="btn sm primary stbtn" href="#study/kanji">▶ Study</a>'}</div>
-  <div class="toolbar"><div class="search"><input type="search" id="s" placeholder="Search ${isV?'words':'kanji'}…" aria-label="Search ${isV?'word, reading, romaji, meaning':'kanji, reading, meaning'}"></div>
-   ${isV?`<a class="btn sm primary stbtn" href="#study/words">▶ Study</a><button class="ibtn${onlyUnknown?' active':''}" id="ou" aria-pressed="${onlyUnknown}" aria-label="Show only words not marked Know" title="Only not-known words">${ICON.filter}<i class="dot"></i></button>`:''}
-</div>
-  ${isV?'':levelBar(K)}
-  <div class="stage" id="stage"><div class="hint hint-l">✕ Don't know</div><div class="hint hint-r">✓ Know</div>
-   <div class="flip" id="fc"><div class="face front" id="ff"></div><div class="face backf" id="fbk"></div></div></div>
-  <div class="cgrade" role="group" aria-label="Grade this card"><button class="gb ag" data-g="1">Again</button><button class="gb un" data-g="2">Unsure</button><button class="gb kn" data-g="3">Know</button></div>
-  <div class="cnav"><button class="nb" id="pv" aria-label="Previous">←</button><span class="pos" id="cnt" aria-live="polite"></span><button class="nb" id="nx" aria-label="Next">→</button><button class="nb shb" id="sh" aria-label="Shuffle" title="Shuffle">${ICON.shuffle}</button></div>
-  <p class="cprog" id="cpg"></p>`;
-  fitCard();if(showHint)store.set('hintSeen_'+kind,true);
+  const pos=new Map(src.map((x,i)=>[x,i])),saveOrd=()=>{DECKS[dkk]={kind,o:data.map(x=>pos.get(x)),idx:(DECKS[dkk]||{}).idx||0,bm:(DECKS[dkk]||{}).bm};const ks=Object.keys(DECKS);if(ks.length>30)delete DECKS[ks[0]]};
+  let filt=data,idx=0,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
+  if(!ent||ent.o.length!==src.length)saveOrd();
+  const keyOf=x=>isV?'w'+x.id:'k'+x.kanji,rv={r:0,m:0,on:0,kun:0,e:0,fu:0};
+  app.innerHTML=`<div class="dk" id="dk">
+   <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">N1 ${isV?'WORD':'KANJI'}</b>
+    <span class="dki"><button type="button" class="dkib" id="dks" aria-label="Search and filters" aria-expanded="false">${DKI.s}</button><button type="button" class="dkib" id="dke" aria-label="My note">${DKI.e}</button><button type="button" class="dkib" id="dkb" aria-label="Save card" aria-pressed="false">${DKI.b}</button></span></div>
+   <div class="dkpg"><button type="button" class="dknb" id="pv" aria-label="Previous">‹</button><div class="dkpb"><i id="dkbar"></i></div><span class="pos" id="cnt" aria-live="polite"></span><button type="button" class="dknb" id="nx" aria-label="Next">›</button></div>
+   <div class="dktools" id="dkt" hidden>
+    <div class="search"><input type="search" id="s" placeholder="Search ${isV?'words':'kanji'}…" aria-label="Search ${isV?'word, reading, romaji, meaning':'kanji, reading, meaning'}"></div>
+    ${isV?'':levelBar(K)}
+    <div class="dkchips">${isV?`<button type="button" class="dkchip${onlyUnknown?' on':''}" id="ou" aria-pressed="${onlyUnknown}">Not known</button>`:''}<button type="button" class="dkchip${bmOnly?' on':''}" id="bmf" aria-pressed="${bmOnly}">Saved</button><button type="button" class="dkchip" id="sh">Shuffle</button><a class="dkchip pri" href="#study/${isV?'words':'kanji'}">▶ Study</a></div>
+    ${isV?'':seg(false)}<p class="cprog" id="cpg"></p></div>
+   <div class="dkc" id="dc"></div>
+   <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
   const match=(x,t)=>!t||(isV?[x.word,x.reading,x.romaji,x.meaning_en]:[x.kanji,...x.onyomi,...x.kunyomi,x.meaning_en,...(x.common_words||[])]).join(' ').toLowerCase().includes(t);
-  const vs=()=>store.get('vocabStatus',{});
-  function apply(){const t=$('#s').value.trim().toLowerCase(),st=vs();filt=data.filter(x=>(isV||lvOk(x))&&match(x,t)&&(!onlyUnknown||st[x.id]!=='know'));idx=Math.min(idx,Math.max(0,filt.length-1));render()}
+  const vs=()=>store.get('vocabStatus',{}),dc=$('#dc');
+  function apply(){const t=$('#s').value.trim().toLowerCase(),st=vs(),bm=store.get('bm',{});
+    filt=data.filter(x=>(isV||lvOk(x))&&match(x,t)&&(!onlyUnknown||st[x.id]!=='know')&&(!bmOnly||bm[keyOf(x)]));idx=Math.min(idx,Math.max(0,filt.length-1));render()}
   const vsKey=cur;
-  function tag(x){if(!isV)return'';const s=vs()[x.id];return s==='know'?'<span class="tag k">Know</span>':s==='dont'?'<span class="tag u">Don\'t know</span>':''}
+  const boxH=(b,label,val,cls='')=>`<div class="tbox${rv[b]?' open':''}${cls?' '+cls:''}" role="button" tabindex="0" data-b="${b}" aria-expanded="${!!rv[b]}"><span class="tbl">${b==='e'?'':DKI.eye}<span>${label}</span></span><span class="tbv">${val}</span></div>`;
+  function cardHTML(x){const kan=isV?kOfW(x):[x.kanji],s=dkSample(isV?x:sampleV(x.kanji)),key=keyOf(x),note=store.get('srsNote',{})[key]||'';
+    const word=isV?x.word:x.kanji,n=[...word].length;
+    const say=isV?`<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(x.word)?x.reading:x.word)}" aria-label="Listen">${SPK_ICON}</button>`:`<button type="button" class="klisten spk dksay" data-k="${esc(x.kanji)}" aria-label="Listen to readings">${SPK_ICON}</button>`;
+    const boxes=isV?(hasKanji(x.word)?boxH('r','Tap for reading',`<span class="ja">${esc(x.reading)}</span>`):'')+boxH('m','Tap for meaning',esc(x.meaning_en))
+      :(x.onyomi.length&&x.kunyomi.length?`<div class="dkpair">${boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`)}${boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`)}</div>`
+        :x.onyomi.length?boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`):x.kunyomi.length?boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`):'')+boxH('m','Tap for meaning',esc(x.meaning_en));
+    return `<div class="dkrow">${kan.length?'<button type="button" class="dkpill" id="dkd">Kanji Details</button>':''}</div>
+     <div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
+     <div class="dkboxes">${boxes}</div>
+     ${s?`<section class="sxs${rv.fu?' fu':''}"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>
+      <p class="sxj ja">${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm'):''}</section>`:''}
+     ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function render(){
-    if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open story editor/popover, so drop its history step too
+    if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
     VS[vsKey]=Object.assign(VS[vsKey]||{},{idx});if(DECKS[dkk])DECKS[dkk].idx=idx;
-    $('#cnt').textContent=filt.length?`${idx+1} / ${filt.length}`:'0';$('#cpg').innerHTML=cardProg(filt,isV,!isV&&store.get('kanjiLevel','all'));
-    const x=filt[idx],fc=$('#fc');fc.classList.toggle('flipped',flipped);
-    if(!x){$('#ff').innerHTML='<span class="mut">No cards</span>';$('#fbk').innerHTML='';return}
-    if(!isV&&flipped)markKanji(x.kanji);
-    $('#ff').innerHTML=isV?`<div class="fw">${F(x,'word')}</div>${tag(x)}`:`<div class="kfront">${esc(x.kanji)}</div>${lvBadge(x)}`;
-    $('#fbk').innerHTML=isV?`<div class="vhead"><div class="vword">${F(x,'word')}</div><div><div class="ja">${RD(x,"")} <span class="mut">${esc(x.romaji)}</span></div><span class="pill">${esc(x.part_of_speech)}</span> ${tag(x)}</div></div>
-      <div class="vmean">${esc(x.meaning_en)}</div>
-      <div class="ex"><div class="ja">${F(x,'example_ja')}</div><div class="mut">${esc(x.example_en)}</div></div>
-      <div class="foot">${x.kanji&&x.kanji.length?`<span class="lbl">漢字</span>${x.kanji.map(c=>`<a class="chip" href="#kanji/${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}`:''}
-      <span class="lbl">From</span><span class="mut">${(x.source_question_ids||[]).map(i=>'Q'+i).join(', ')}</span></div>`
-    :`${kHead(x)}${kStats(x)}${kExtra(x)}
-      ${storyHTML(x.kanji)}${sampleWords(x.kanji,4)}`;
-    if(!isV)wireSamples($('#fbk'));
-    fc.querySelectorAll('a').forEach(a=>{a.onclick=e=>e.stopPropagation();a.onpointerdown=e=>e.stopPropagation()});
-    if(0)$('#ls').innerHTML=filt.slice(0,300).map((y,i)=>`<div class="li${i===idx?' cur':''}" data-i="${i}">${isV?`<b>${F(y,'word')}</b> ${RD(y)} — ${esc(y.meaning_en)} ${tag(y)}`:`<b>${esc(y.kanji)}</b> ${esc(y.meaning_en)}`}</div>`).join('');
-    if(0)$('#ls').querySelectorAll('[data-i]').forEach(d=>d.onclick=()=>{idx=+d.dataset.i;flipped=false;render();window.scrollTo({top:0,behavior:reduced()?'auto':'smooth'})});
-  }
-  const go=d=>{if(!filt.length)return;idx=(idx+d+filt.length)%filt.length;flipped=false;render()};
-  const mark=v=>{const x=filt[idx];if(!x)return;const s=vs();s[x.id]=v;store.set('vocabStatus',s);logActivity();if(onlyUnknown&&v==='know')apply();else go(1)};
-  /* swipe / drag — touch events for touch (with axis lock + preventDefault), pointer events for mouse/pen; tap = flip via click */
-  const stage=$('#stage'),fc=$('#fc');let g=null,suppressClick=false;
-  const TH=50;
-  const dragStart=(x,y)=>{g={x,y,t:performance.now(),dx:0,axis:null}};
-  const dragMove=(x,y,ev)=>{if(!g)return;const dx=x-g.x,dy=y-g.y;
-    if(!g.axis){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;g.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';if(g.axis==='x')fc.style.transition='none'}
-    if(g.axis!=='x')return;if(ev&&ev.cancelable)ev.preventDefault();g.dx=dx;
-    fc.style.transform=`translateX(${dx}px) rotate(${dx/25}deg)${flipped?' rotateY(180deg)':''}`;stage.classList.toggle('show-r',dx>TH);stage.classList.toggle('show-l',dx<-TH)};
-  const reset=()=>{fc.style.transition='';fc.style.transform='';stage.classList.remove('show-r','show-l')};
-  const dragEnd=()=>{if(!g)return;const s=g;g=null;reset();if(s.axis!=='x')return;suppressClick=true;setTimeout(()=>suppressClick=false,350);
-    const v=s.dx/Math.max(1,performance.now()-s.t),right=s.dx>TH||(s.dx>25&&v>0.5),left=s.dx<-TH||(s.dx<-25&&v<-0.5);
-    if(right){isV?mark('know'):go(-1)}else if(left){isV?mark('dont'):go(1)}};
-  stage.addEventListener('touchstart',e=>{if(e.touches.length!==1){g=null;return}if(e.target.closest('a,button'))return;dragStart(e.touches[0].clientX,e.touches[0].clientY)},{passive:true});
-  stage.addEventListener('touchmove',e=>{if(g)dragMove(e.touches[0].clientX,e.touches[0].clientY,e)},{passive:false});
-  stage.addEventListener('touchend',dragEnd);stage.addEventListener('touchcancel',()=>{g=null;reset()});
-  stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0||e.target.closest('a,button,.mnemo'))return;dragStart(e.clientX,e.clientY);try{stage.setPointerCapture(e.pointerId)}catch(_){}});
-  stage.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&g)dragMove(e.clientX,e.clientY,null)});
-  stage.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')dragEnd()});
-  stage.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch'){g=null;reset()}});
-  stage.addEventListener('click',e=>{if(suppressClick||e.target.closest('a,button,.mnemo'))return;flipped=!flipped;render()});
-  $('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);
-  $('#sh').onclick=()=>{data=ORDER[kind]=shuffle(isV?V:K);saveOrd();idx=0;flipped=false;apply()};$('#s').oninput=()=>{idx=0;flipped=false;apply()};
-  document.querySelectorAll('.cgrade .gb').forEach(b=>b.onclick=()=>{const x=filt[idx];if(!x)return;const g=+b.dataset.g;cardGrade(isV?'w'+x.id:'k'+x.kanji,g);
-    b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),350);
-    if(isV){const st=vs();if(g===3)st[x.id]='know';else if(g===1)st[x.id]='dont';store.set('vocabStatus',st)}
-    if(isV&&onlyUnknown&&g===3)apply();else go(1)});
-  if(isV){$('#ou').onclick=e=>{onlyUnknown=!onlyUnknown;const b=$('#ou');b.classList.toggle('active',onlyUnknown);b.setAttribute('aria-pressed',onlyUnknown);store.set('wordsFilter',onlyUnknown);idx=0;apply()}}
-  else{$('#lvb').querySelectorAll('.lvf').forEach(b=>b.onclick=()=>{store.set('kanjiLevel',b.dataset.l);$('#lvb').querySelectorAll('.lvf').forEach(x=>x.classList.toggle('on',x===b));idx=0;flipped=false;apply()})}
-  if(!isV){$('#tg').onclick=()=>{store.set('kanjiMode','grid');location.hash='kanji'};wireSeg()}
+    const x=filt[idx],n=filt.length,tools=$('#dkt');
+    $('#cnt').textContent=n?`${idx+1} / ${n}`:'0';$('#dkbar').style.width=n?`${(idx+1)*100/n}%`:'0';
+    $('#cpg').innerHTML=cardProg(filt,isV,!isV&&store.get('kanjiLevel','all'));
+    $('#dks').classList.toggle('act',!!($('#s').value.trim()||onlyUnknown||bmOnly||(!isV&&store.get('kanjiLevel','all')!=='all')));
+    dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
+    if(!x){dc.innerHTML='<p class="dkempty mut">No cards</p>';$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
+    const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0}
+    dc.innerHTML=cardHTML(x);
+    const st=srsDB()[key],bm=!!store.get('bm',{})[key],note=!!store.get('srsNote',{})[key];
+    $('#dkb').setAttribute('aria-pressed',bm);$('#dkb').setAttribute('aria-label',bm?'Saved · tap to remove':'Save card');$('#dke').classList.toggle('act',note);
+    $('#dkg').innerHTML=GBTNS.map(([g,l])=>`<button type="button" class="gbtn g${g}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('');
+    if(!isV)markKanji(x.kanji)}
+  const go=d=>{if(!filt.length)return;openAll=false;idx=(idx+d+filt.length)%filt.length;render()};
+  const gradeNow=g=>{const x=filt[idx];if(busy||!x||!g)return;busy=true;
+    cardGrade(keyOf(x),g);if(window.__n1test)window.__n1test.lastDk=g;
+    if(isV){const st=vs();if(g>=3)st[x.id]='know';else if(g===1)st[x.id]='dont';store.set('vocabStatus',st)}
+    const next=()=>{busy=false;if(!document.body.contains(dc))return;if(isV&&onlyUnknown&&g>=3){openAll=false;apply()}else go(1)};
+    if(!reduced()){dc.classList.add(g===1?'out-d':g===2?'out-r':'out-l');setTimeout(next,180)}else next()};
+  DKG=gradeNow;
+  DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
+    if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
+  dc.addEventListener('click',e=>{
+    const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);return}
+    const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);return}
+    if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji])}});
+  dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
+  $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
+  $('#dkx').onclick=goBack;$('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);
+  $('#dks').onclick=()=>{const t=$('#dkt');t.hidden=!t.hidden;$('#dks').setAttribute('aria-expanded',!t.hidden)};
+  $('#dke').onclick=()=>{const x=filt[idx];if(x)dkNote(keyOf(x),render)};
+  $('#dkb').onclick=()=>{const x=filt[idx];if(!x)return;const bm=store.get('bm',{}),k=keyOf(x);if(bm[k])delete bm[k];else bm[k]=1;store.set('bm',bm);if(bmOnly&&!bm[k])apply();else render()};
+  $('#bmf').onclick=()=>{bmOnly=!bmOnly;if(DECKS[dkk])DECKS[dkk].bm=bmOnly;$('#bmf').classList.toggle('on',bmOnly);$('#bmf').setAttribute('aria-pressed',bmOnly);idx=0;openAll=false;apply()};
+  $('#sh').onclick=()=>{data=ORDER[kind]=shuffle(isV?V:K);saveOrd();DECKS[dkk].bm=bmOnly;idx=0;openAll=false;apply()};$('#s').oninput=()=>{idx=0;openAll=false;apply()};
+  if(isV){$('#ou').onclick=()=>{onlyUnknown=!onlyUnknown;const b=$('#ou');b.classList.toggle('on',onlyUnknown);b.setAttribute('aria-pressed',onlyUnknown);store.set('wordsFilter',onlyUnknown);idx=0;openAll=false;apply()}}
+  else{$('#lvb').querySelectorAll('.lvf').forEach(b=>b.onclick=()=>{store.set('kanjiLevel',b.dataset.l);$('#lvb').querySelectorAll('.lvf').forEach(x=>x.classList.toggle('on',x===b));idx=0;openAll=false;apply()});
+    $('#tg').onclick=()=>{store.set('kanjiMode','grid');location.hash='kanji'};wireSeg()}
   if(VS[cur]&&VS[cur].q)$('#s').value=VS[cur].q;
   apply();
+  if(VS[cur]&&VS[cur].q||onlyUnknown||bmOnly){$('#dkt').hidden=false;$('#dks').setAttribute('aria-expanded','true')}
   if(!focus&&savedIdx!=null){idx=Math.min(savedIdx,Math.max(0,filt.length-1));render()}
-  if(focus){const i=filt.findIndex(x=>(isV?x.word:x.kanji)===focus);const j=i>=0?i:data.findIndex(x=>(isV?x.word:x.kanji)===focus);if(i<0&&j>=0){filt=data;$('#s').value=''}if(j>=0||i>=0){idx=i>=0?i:j;flipped=true;render()}}
+  if(focus){const i=filt.findIndex(x=>(isV?x.word:x.kanji)===focus);const j=i>=0?i:data.findIndex(x=>(isV?x.word:x.kanji)===focus);if(i<0&&j>=0){filt=data;$('#s').value=''}if(j>=0||i>=0){idx=i>=0?i:j;openAll=true;rvKey='';render()}}
 }
+document.addEventListener('keydown',e=>{if(DKK&&/^(vocab|kanjicards)(\/|$)/.test(cur||'')&&$('#dc'))DKK(e)});
 
 /* ---------- Shell: header, tabs, routing ---------- */
 let cur='',NAV={k:0,d:0},navCtr=+sessionStorage.getItem('n1_navk')||0;const SCR=(()=>{try{return JSON.parse(sessionStorage.getItem('n1_scr'))||{}}catch(e){return{}}})();
@@ -1521,9 +1556,10 @@ window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
 function hScrollable(t){for(let n=t;n&&n!==app&&n.nodeType===1;n=n.parentElement){const o=getComputedStyle(n).overflowX;if((o==='auto'||o==='scroll')&&n.scrollWidth>n.clientWidth+2)return true}return false}
-function swEl(){return (cur||'').startsWith('study/')?$('#sc'):(cur||'')==='quiz/play'?app:null}
-function studyGradeSwipe(){return (cur||'').startsWith('study/')&&SS&&SS.view==null&&(SS.shown||SS.known)}
-function swFb(kind){const el=$('#sc');if(!el)return;el.classList.remove('sw-good','sw-hard','sw-again');let t=el.querySelector('.swfb');
+function dkOn(){return /^(vocab|kanjicards)(\/|$)/.test(cur||'')&&!!$('#dc')}
+function swEl(){return (cur||'').startsWith('study/')?$('#sc'):(cur||'')==='quiz/play'?app:dkOn()?$('#dc'):null}
+function studyGradeSwipe(){return ((cur||'').startsWith('study/')&&SS&&SS.view==null&&(SS.shown||SS.known))||(dkOn()&&!OV&&!!DKG)}
+function swFb(kind){const el=$('#sc,#dc');if(!el)return;el.classList.remove('sw-good','sw-hard','sw-again');let t=el.querySelector('.swfb');
   if(!kind){if(t)t.remove();return}el.classList.add('sw-'+kind);if(!t){t=document.createElement('div');t.className='swfb';t.setAttribute('aria-hidden','true');el.appendChild(t)}
   t.dataset.k=kind;t.textContent=kind==='good'?'Know':kind==='hard'?'Not sure':'Don’t know'}
 function swClear(s){if(s&&s.el){s.el.style.transition='';s.el.style.transform=''}swFb(null)}
@@ -1538,13 +1574,13 @@ function swDragFb(s,dx,dy,now){const el=s.el,dt=Math.max(1,now-s.t),vx=dx/dt,vy=
   else if(swFlickY(s,dx,dy,dt)&&Math.abs(dy)>=40)kind='again';
   if(el&&s.lock==='x'&&s.x>=SWX&&!reduced()){el.style.transition='none';el.style.transform=`translateX(${dx*.3}px)`}
   swFb(kind)}
-function applySwipeGrade(g){if(!SS||SS.view!=null||!g)return;const it=SS.items[SS.i];if(!it)return;
+function applySwipeGrade(g){if(dkOn()&&DKG){if(g)DKG(g);return}if(!SS||SS.view!=null||!g)return;const it=SS.items[SS.i];if(!it)return;
   if(SS.known){SS.known.restore();SS.known=null}if(SS.shown)grade(it,g)}
 let SW=null;
 function swStart(x,y,target,isTouch){SW=null;if(!swEl())return;
-  if(!target||!target.closest||!target.closest('#app')||target.closest('input,textarea,select,button,a,.kopts,.mcopt,.wsheet,.ssheet,.toast')||hScrollable(target))return;
+  if(!target||!target.closest||!target.closest('#app')||target.closest('input,textarea,select,button,a,.kopts,.mcopt,.wsheet,.ssheet,.toast,.dktools')||hScrollable(target))return;
   if(document.querySelector('.wsheet.show,.ssheet'))return;
-  const onCard=!!target.closest('#sc'),sg=studyGradeSwipe();
+  const onCard=!!target.closest('#sc,#dc'),sg=studyGradeSwipe();
   if(sg&&!onCard)return;if(!sg&&x<SWX)return;
   SW={x,y,t:performance.now(),lock:null,el:swEl(),onCard,sg,sx:window.scrollY,cs:($('#sc')&&$('#sc').scrollTop)||0,touch:isTouch}}
 function swMove(x,y){if(!SW)return;const dx=x-SW.x,dy=y-SW.y;
