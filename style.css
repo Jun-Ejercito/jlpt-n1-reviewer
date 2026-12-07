@@ -709,6 +709,36 @@ html.nofuri rt{visibility:hidden}html:not(.nofuri) .offuri{display:none}
 .sgh{align-items:center}
 .sgdb{margin-left:auto;flex:none;align-self:center}
 .sgdb.on{color:var(--ok);border-color:var(--ok)}
+
+/* v134: look-alike group detail — compare, words, stories last */
+.sgcmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:12px 6px;margin:14px 0 6px;text-align:center}
+.sgcell{display:flex;flex-direction:column;align-items:center;min-width:0;padding:4px 2px;border-radius:12px;text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
+a.sgcell:active{background:var(--bg2)}
+.sgcmp .sgkc{font-family:var(--serif);font-size:2.25em;line-height:1.15;display:block}
+.sgcmp .sgmean{display:block;font-size:.75em;line-height:1.25;margin-top:3px;color:var(--ink);max-width:100%;overflow:hidden}
+.sgcmp .sgrd{display:block;font-size:.68em;line-height:1.35;margin-top:3px;max-width:100%}
+.sgcmp .sgrd .rds{display:block;white-space:nowrap;margin-left:0}
+.sgcmp .sgrd .rds+.rds{margin-left:0;margin-top:1px}
+.sgcmp .sgby{display:block;font-size:.68em;line-height:1.2;margin-top:3px;color:var(--mut)}
+.sgcmp .sgby b{font-weight:600;color:var(--mut)}
+.sgwords{margin:16px 0 8px;display:flex;flex-direction:column;gap:12px}
+.sgwl{margin:0;padding:0}
+.sgwlh{font-family:var(--serif);font-size:1.2em;font-weight:600;margin:0 0 4px;line-height:1.2}
+.sgwl ul{list-style:none;margin:0;padding:0}
+.sgwi{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:3px 0;line-height:1.45;font-size:.92em}
+.sgwi .sgww{font-family:var(--serif);font-size:1.05em;text-decoration:none;color:var(--ink)}
+.sgwi .exr,.sgwi .offuri{font-size:.85em;color:var(--mut)}
+.sgmem{margin:22px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+.sgmem .sgx{margin:0 0 8px}
+.sgmem .sgnote{margin:0 0 12px}
+.sgmem .mnemo{margin:0 0 12px}
+.sgmem .mnemo:last-child{margin-bottom:0}
+@media (max-width:360px){
+  .sgcmp{grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:10px 4px}
+  .sgcmp .sgkc{font-size:1.95em}
+  .sgcmp .sgmean,.sgcmp .sgrd{font-size:.65em}
+}
+
 .search input{padding-right:88px}
 
 /* v47 look-alike group page: flat, hairlines */
@@ -725,7 +755,7 @@ html.nofuri rt{visibility:hidden}html:not(.nofuri) .offuri{display:none}
 .sgw{margin:8px 0 0;line-height:2}.sgww{font-size:1.1em;margin-right:6px}
 .sgk .mnemo{margin-top:10px}
 .sgnote summary{cursor:pointer;color:var(--mut);font-size:.82em;margin-top:6px}
-.sgk .mdist{display:none}
+.sgk .mdist,.sgmem .mdist,.sgd .mdist{display:none}
 
 /* ================= v48 calm UI ================= */
 /* 3) restrained colour: indigo/gold → neutral ink; vermilion only for primary + wrong/again; green only for correct */

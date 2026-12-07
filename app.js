@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v133';
+const APP_VERSION='v134';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -574,20 +574,38 @@ function simDiff(g){const t=g.difference||'',out={};
     const r=t.match(new RegExp('([^,;:.()（）→]{1,24}?)\\s*(?:\\+\\s*[^,;.→]{0,12})?→\\s*'+k+'\\s*([^,;.]*)'));
     if(r)out[m.kanji]={by:r[1].replace(/^(and|or|but|with)\s+/i,'').trim(),gloss:r[2].trim()}}
   return out}
+function simMean(m){return ((m.meaning_en||'').split(';')[0]||'').trim()}
+function simDiffShort(d){if(!d||!d.by)return'';const k=(d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]+/gu)||[])[0];return k||d.by.replace(/\s+/g,' ').trim()}
+function simSamples(m,limit=3){
+  const c=m.kanji,out=[],seen=new Set();
+  const add=(word,reading,meaning,ruby)=>{if(!word||seen.has(word)||out.length>=limit)return;seen.add(word);out.push({word,reading:reading||'',meaning_en:meaning||'',word_ruby:ruby||''})};
+  const pushV=v=>{if(v)add(v.word,v.reading,v.meaning_en,v.word_ruby)};
+  const kx=KBY[c];
+  for(const w of (kx&&kx.common_words)||[])pushV(VW[w]);
+  const rest=V.filter(v=>(v.kanji||[]).includes(c)&&!seen.has(v.word)).sort((a,b)=>a.word.length-b.word.length||(a.id||0)-(b.id||0));
+  for(const v of rest)pushV(v);
+  if(m.sample&&m.sample.word)add(m.sample.word,m.sample.reading,m.sample.meaning_en,m.sample.word_ruby);
+  return out}
+function simWordHTML(v){
+  const ja=v.word_ruby&&/<ruby>/.test(v.word_ruby)?v.word_ruby:esc(v.word);
+  const rd=v.reading&&v.reading!==v.word?((v.word_ruby&&/<ruby>/.test(v.word_ruby))?`<span class="offuri exr">${esc(v.reading)}</span>`:`<span class="exr">${esc(v.reading)}</span>`):'';
+  const w=VW[v.word]?`<a class="sgww ja" href="#vocab/${encodeURIComponent(v.word)}">${ja}</a>`:`<span class="sgww ja">${ja}</span>`;
+  return `<li class="sgwi">${w}${rd} <span class="mut">${esc(v.meaning_en)}</span></li>`}
 function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app.innerHTML='<div class="card">Group not found.</div>';return}
   simSync();const fresh=simNewAdded(g);simClearNew(g);const done=simIsDone(g);
-  const tile=g.part_display||g.shared_part||g.kanji[0],D0=simDiff(g),D={};g.members.forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});const all=g.members.every(m=>D[m.kanji]);
-  const rd=rdHTML;
+  const tile=g.part_display||g.shared_part||g.kanji[0],D0=simDiff(g),D={};g.members.forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});
+  const lab=g.shared_label&&g.shared_label!==tile?`<b>${esc(g.shared_label)}</b>`:'';
+  const stories=g.members.filter(m=>KBY[m.kanji]&&KBY[m.kanji].mnemonic);
+  const note=diffMark(g,D);
   app.innerHTML=`<div class="sgd">
-   <div class="sgh"><span class="sgp ja">${esc(tile)}</span><div class="sgt"><b>${esc(g.shared_label||tile)}</b>${g.part_meaning?` <span class="mut">· ${esc(g.part_meaning)}</span>`:''}</div><button type="button" class="btn sm ghost sgdb${done?' on':''}" id="sgdone" aria-pressed="${done}">${done?'✓ Done':'Mark done'}</button></div>
-   ${g.part_expect?`<p class="sgx">${esc(g.part_expect)}</p>`:''}
-   ${all?`<details class="sgnote"><summary>Full note</summary><p class="sgdiff">${diffMark(g,D)}</p></details>`:`<p class="sgdiff">${diffMark(g,D)}</p>`}
-   <div class="sgl">${g.members.map(m=>{const inK=KBY[m.kanji],d=D[m.kanji];return `<section class="sgk">
-     <div class="sgkh"><span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${inK?`<a href="#kanji/${encodeURIComponent(m.kanji)}">${esc(m.kanji)}</a>`:esc(m.kanji)}</span>
-      <div class="sgkm">${d?`<div class="sgby"><b class="ja dp">${esc(d.by)}</b> → ${esc(d.gloss||m.meaning_en.split(';')[0])}</div>`:''}<div class="sgmean">${esc(m.meaning_en)}</div><div class="sgrd">${rd(m)}</div></div></div>
-     <div class="sgw"><span class="ja sgww">${m.sample.word_ruby&&/<ruby>/.test(m.sample.word_ruby)?m.sample.word_ruby:esc(m.sample.word)}</span>${m.sample.word_ruby&&/<ruby>/.test(m.sample.word_ruby)?`<span class="offuri exr">${esc(m.sample.reading)}</span>`:(m.sample.reading&&m.sample.reading!==m.sample.word?`<span class="exr">${esc(m.sample.reading)}</span>`:'')} <span class="mut">${esc(m.sample.meaning_en)}</span></div>
-     ${inK&&inK.mnemonic?storyHTML(m.kanji):''}</section>`}).join('')}</div></div>`;
-  app.querySelectorAll('.sgk').forEach((sec,i)=>{const m=g.members[i],d=m&&D[m.kanji];if(!d)return;const cs=new Set((d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]/gu)||[]).filter(c=>c!==m.kanji&&!(g.shared_part||'').includes(c)));sec.querySelectorAll('.mpc:not(.res)').forEach(t=>{const b=t.querySelector('b');if(b&&cs.has(b.textContent.trim()))t.classList.add('dpt')})});  // v56: accent the distinguishing part tile
+   <div class="sgh"><span class="sgp ja">${esc(tile)}</span><div class="sgt">${lab}${g.part_meaning?`${lab?' ':''}<span class="mut">${lab?'· ':''}${esc(g.part_meaning)}</span>`:''}</div><button type="button" class="btn sm ghost sgdb${done?' on':''}" id="sgdone" aria-pressed="${done}">${done?'✓ Done':'Mark done'}</button></div>
+   <div class="sgcmp">${g.members.map(m=>{const inK=KBY[m.kanji],d=D[m.kanji],part=simDiffShort(d),k=`<span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${esc(m.kanji)}</span>`;
+     const body=`${k}<span class="sgmean">${esc(simMean(m))}</span>${rdHTML(m)?`<span class="sgrd">${rdHTML(m)}</span>`:''}${part?`<span class="sgby"><b class="ja dp">${esc(part)}</b></span>`:''}`;
+     return inK?`<a class="sgcell" href="#kanji/${encodeURIComponent(m.kanji)}">${body}</a>`:`<div class="sgcell">${body}</div>`}).join('')}</div>
+   <div class="sgwords">${g.members.map(m=>`<section class="sgwl" data-k="${esc(m.kanji)}"><h3 class="sgwlh ja">${esc(m.kanji)}</h3><ul>${simSamples(m,3).map(simWordHTML).join('')}</ul></section>`).join('')}</div>
+   <div class="sgmem">${g.part_expect?`<p class="sgx">${esc(g.part_expect)}</p>`:''}${note?`<details class="sgnote"><summary>Full note</summary><p class="sgdiff">${note}</p></details>`:''}${stories.map(m=>storyHTML(m.kanji)).join('')}</div>
+  </div>`;
+  app.querySelectorAll('.sgmem .mnemo').forEach((sec,i)=>{const m=stories[i],d=m&&D[m.kanji];if(!d)return;const cs=new Set((d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]/gu)||[]).filter(c=>c!==m.kanji&&!(g.shared_part||'').includes(c)));sec.querySelectorAll('.mpc:not(.res)').forEach(t=>{const b=t.querySelector('b');if(b&&cs.has(b.textContent.trim()))t.classList.add('dpt')})});
   $('#sgdone').onclick=()=>{simMark(g,!simIsDone(g));simDetail(id)}
 }
 const LEVELS=['all','N5','N4','N3','N2','N1','other'];
@@ -1607,7 +1625,7 @@ function offlineRow(root){const box=root.querySelector('#aud');if(!box)return;
   paint()}
 
 window.addEventListener('hashchange',route);
-window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})})}};
+window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples}};
 // ---- v129 swipe: Study grade cards ← Good, → Hard, ↑↓ Again (quick flick). Quiz play keeps ← next, → previous. Ignores left-edge (system back), slow vertical scrolls, h-scrollable areas, inputs.
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
