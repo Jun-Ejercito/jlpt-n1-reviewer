@@ -1265,7 +1265,10 @@ button.say.spk,.fb button.say.spk{display:inline-grid;place-items:center;width:3
 
 /* ---------- v132: Words / Kanji deck redesign ---------- */
 html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
-.dk{display:flex;flex-direction:column;min-height:calc(100vh - var(--tabh) - 70px)}
+html[data-r=vocab] main,html[data-r=kanjicards] main{display:flex;flex-direction:column;height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));min-height:0;padding-bottom:0;overflow:hidden}
+html[data-r=vocab] #app,html[data-r=kanjicards] #app{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+@media (min-width:1000px){html[data-r=vocab] main,html[data-r=kanjicards] main{height:calc(100dvh - var(--s5));max-height:calc(100dvh - var(--s5))}}
+.dk{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .dkbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;margin:0 -4px;padding:calc(4px + env(safe-area-inset-top)) 0 2px;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .dkt{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--serif);font-weight:600;letter-spacing:.16em;font-size:.95em;pointer-events:none;white-space:nowrap}
 .dki{display:flex}
@@ -1285,7 +1288,7 @@ html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
 .dkchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .dkchip.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
 [data-theme=dark] .dkchip.pri{color:#0b1424}
-.dkc{position:relative;display:flex;flex-direction:column;gap:14px;padding:2px 2px 6px;border-radius:24px;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:transform .18s var(--ease),opacity .18s,background .12s}
+.dkc{position:relative;display:flex;flex-direction:column;gap:14px;padding:2px 2px 0;border-radius:24px;flex:0 1 auto;min-height:0;overflow:auto;touch-action:pan-y;-webkit-user-select:none;user-select:none;transition:transform .18s var(--ease),opacity .18s,background .12s}
 .dkc.out-l{transform:translateX(-55%) rotate(-5deg);opacity:0}.dkc.out-r{transform:translateX(55%) rotate(5deg);opacity:0}.dkc.out-d{transform:translateY(24%) scale(.98);opacity:0}
 .dkc.sw-good{background:color-mix(in srgb,var(--ok) 9%,transparent)}.dkc.sw-hard{background:color-mix(in srgb,var(--gold) 11%,transparent)}.dkc.sw-again{background:color-mix(in srgb,var(--bad) 9%,transparent)}
 .dkrow{display:flex;justify-content:flex-end;min-height:30px}
@@ -1318,7 +1321,8 @@ html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
 .sxs:not(.fu) rt{display:none}.sxs.fu rt{display:revert;visibility:visible}
 .dknote{margin:2px 4px 0;font-size:.85em;color:var(--mut);white-space:pre-wrap}
 .dkempty{text-align:center;padding:60px 0}
-.dkg{position:sticky;bottom:calc(var(--tabh) + 18px + env(safe-area-inset-bottom));z-index:5;margin-top:auto;padding-top:18px;background:linear-gradient(transparent,var(--bg) 26%)}
+.dktap{flex:1 0 88px;min-height:88px;width:100%;align-self:stretch;-webkit-tap-highlight-color:transparent}
+.dkg{position:relative;z-index:5;flex-shrink:0;margin-top:0;padding-top:0;background:transparent}
 @media (min-width:1000px){.dkg{bottom:12px}}
 .kdp{max-height:84vh}
 .kdtabs{display:flex;gap:6px;flex-wrap:wrap}

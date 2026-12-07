@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v140';
+const APP_VERSION='v141';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -744,6 +744,7 @@ function deck(kind,focus){
     <div class="dkchips">${isV?`<button type="button" class="dkchip${onlyUnknown?' on':''}" id="ou" aria-pressed="${onlyUnknown}">Not known</button>`:''}<button type="button" class="dkchip${bmOnly?' on':''}" id="bmf" aria-pressed="${bmOnly}">Saved</button><button type="button" class="dkchip" id="sh">Shuffle</button><a class="dkchip pri" href="#study/${isV?'words':'kanji'}">▶ Study</a></div>
     ${isV?'':seg(false)}<p class="cprog" id="cpg"></p></div>
    <div class="dkc" id="dc"></div>
+   <div class="dktap" id="dktap"></div>
    <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
   const match=(x,t)=>!t||(isV?[x.word,x.reading,x.romaji,x.meaning_en]:[x.kanji,...x.onyomi,...x.kunyomi,x.meaning_en,...(x.common_words||[])]).join(' ').toLowerCase().includes(t);
   const vs=()=>store.get('vocabStatus',{}),dc=$('#dc');
@@ -793,7 +794,10 @@ function deck(kind,focus){
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);return}
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);return}
     if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}
-    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa'))return;
+    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa'))return});
+  const tap=$('#dktap');
+  if(tap)tap.addEventListener('click',e=>{
+    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.gbtn,#dkg'))return;
     revealNext()});
   dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
   $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
@@ -1720,7 +1724,7 @@ let SW=null;
 function swStart(x,y,target,isTouch){SW=null;if(!swEl())return;
   if(!target||!target.closest||!target.closest('#app')||target.closest('input,textarea,select,button,a,.kopts,.mcopt,.wsheet,.ssheet,.toast,.dktools')||hScrollable(target))return;
   if(document.querySelector('.wsheet.show,.ssheet'))return;
-  const onCard=!!target.closest('#sc,#dc'),sg=studyGradeSwipe();
+  const onCard=!!target.closest('#sc,#dc,#dktap'),sg=studyGradeSwipe();
   if(sg&&!onCard)return;if(!sg&&x<SWX)return;
   SW={x,y,t:performance.now(),lock:null,el:swEl(),onCard,sg,sx:window.scrollY,cs:($('#sc')&&$('#sc').scrollTop)||0,touch:isTouch}}
 function swMove(x,y){if(!SW)return;const dx=x-SW.x,dy=y-SW.y;
