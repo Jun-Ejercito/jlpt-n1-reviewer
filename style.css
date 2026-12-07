@@ -736,11 +736,20 @@ html.nofuri rt{visibility:hidden}html:not(.nofuri) .offuri{display:none}
 .sgwi.open .sgwmeta{display:inline-flex;flex-wrap:wrap}
 .sgwi:not(.open) .sgww rt,.sgwi:not(.open) .sgww rp{display:none!important}
 .sgwi .exr,.sgwi .offuri{font-size:.9em;color:var(--mut)}
-.sgmem{margin:22px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
-.sgmem .sgx{margin:0 0 8px}
-.sgmem .sgnote{margin:0 0 12px}
-.sgmem .mnemo{margin:0 0 12px}
-.sgmem .mnemo:last-child{margin-bottom:0}
+.sgmem{margin:18px 0 8px;padding-top:12px;border-top:1px solid var(--line)}
+.sgmem .sgx{margin:10px 0 6px}
+.sgmem .sgnote{margin:0 0 4px}
+.sgkeyh{font-size:.82em;font-weight:600;margin:0 0 8px;color:var(--mut);letter-spacing:.01em}
+.sgkl{margin:0 0 6px}
+.sgkline{display:flex;align-items:baseline;gap:8px}
+.sgkmain{flex:1;min-width:0;line-height:1.45}
+.sgkmain .dp{font-weight:700}
+.sgkarr{color:var(--mut);padding:0 2px}
+.sgked{flex:none;margin-left:auto;background:none;border:0;padding:2px 4px;cursor:pointer;font-size:.9em;opacity:.55;line-height:1}
+.sgked:hover,.sgked:focus-visible{opacity:1}
+.sgkown{margin:2px 0 0 0;font-size:.88em;color:var(--mut);line-height:1.45}
+.sgkedit{margin:6px 0 8px}
+.sgkedit textarea{width:100%;font:inherit;font-size:.92em;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:8px 10px;resize:vertical}
 @media (max-width:360px){
   .sgcmp{gap:10px 4px}
   .sgcmp .sgkc{font-size:1.95em}

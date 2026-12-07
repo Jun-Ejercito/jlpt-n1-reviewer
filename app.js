@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v135';
+const APP_VERSION='v136';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -576,6 +576,34 @@ function simDiff(g){const t=g.difference||'',out={};
   return out}
 function simMean(m){return ((m.meaning_en||'').split(';')[0]||'').trim()}
 function simDiffShort(d){if(!d||!d.by)return'';const k=(d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]+/gu)||[])[0];return k||d.by.replace(/\s+/g,' ').trim()}
+// v136: compact tell-apart key. SIM_RAD fills only when member data + mnemonic.parts have no English for the part.
+const SIM_RAD={'亻':'person','人':'person','扌':'hand','手':'hand','氵':'water','水':'water','冫':'ice','木':'tree','土':'earth','火':'fire','灬':'fire','金':'metal','言':'words','糸':'thread','⺾':'grass','艹':'grass','心':'heart','忄':'heart','月':'flesh','肉':'flesh','貝':'shell','車':'vehicle','馬':'horse','食':'eat','雨':'rain','門':'gate','阝':'hill','刂':'knife','刀':'knife','力':'power','口':'mouth','日':'sun','目':'eye','石':'stone','山':'mountain','女':'woman','子':'child','辶':'movement','礻':'altar','示':'altar','彳':'going','采':'pluck','王':'king','玉':'jewel','田':'field','里':'village','衣':'clothes','衤':'clothes','方':'direction','广':'shelter','疒':'sickness','宀':'roof','冖':'cover','穴':'hole','竹':'bamboo','米':'rice','酉':'sake','頁':'head','骨':'bone','風':'wind','魚':'fish','鳥':'bird','虫':'insect','革':'leather','耳':'ear','身':'body','足':'foot','角':'horn','辛':'sharp','麦':'wheat','齿':'tooth','齒':'tooth','自':'self','至':'arrive','立':'stand','色':'colour','音':'sound','食':'eat','飠':'eat','缶':'jar','矢':'arrow','矛':'spear','戈':'spear','斤':'axe','欠':'yawn','止':'stop','比':'compare','毛':'fur','气':'steam','片':'slice','文':'pattern','方':'direction','既':'already'};
+function simKeyInfo(m,d){
+  const by=(d&&d.by)||m.diff_by||'';
+  const ch=(by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]+/gu)||[])[0]||'';
+  let mean=by.slice(ch.length).replace(/^[\/,.\s:：()（）\-–—]+/,'').trim();
+  let src='data';
+  if(ch&&!mean){
+    const parts=(KBY[m.kanji]&&KBY[m.kanji].mnemonic&&KBY[m.kanji].mnemonic.parts)||[];
+    const hit=parts.find(p=>{const pp=(p.part||'').split('@')[0];return pp===ch||pp.includes(ch)||ch.includes(pp)});
+    if(hit&&hit.meaning){mean=hit.meaning;src='mnemo'}
+    else if(SIM_RAD[ch]){mean=SIM_RAD[ch];src='rad'}
+  }
+  if(!ch&&by)return {part:'',mean:by.replace(/\s+/g,' ').trim(),src:'data',ok:true};
+  if(!ch)return {part:'',mean:'',src:'none',ok:false};
+  return {part:ch,mean,src,ok:true}}
+function simSoundLine(g){
+  const t=g.part_expect||'';
+  if(!t||!/sound|reading/i.test(t))return '';
+  const hits=[];let x,re=/[ァ-ヶー]{1,12}(?:\/[ァ-ヶー]{1,12})*/g;
+  while((x=re.exec(t)))for(const p of x[0].split('/'))if(!hits.includes(p))hits.push(p);
+  return hits.length?'Sound '+hits.join(' · '):''}
+function simKeyHTML(g,D){
+  const own=store.get('mnemo',{});
+  return `<div class="sgkey"><h2 class="sgkeyh">Tell apart</h2>${g.members.map(m=>{
+    const info=simKeyInfo(m,D[m.kanji]),km=simMean(m),note=own[m.kanji];
+    const left=info.part?`<b class="ja dp">${esc(info.part)}</b>${info.mean?' '+esc(info.mean):''}`:(info.mean?esc(info.mean):'—');
+    return `<div class="sgkl" data-c="${esc(m.kanji)}"><div class="sgkline"><span class="sgkmain">${left} <span class="sgkarr">→</span> <b class="ja">${esc(m.kanji)}</b> ${esc(km)}</span><button type="button" class="sgked" aria-label="Edit my note">✏️</button></div>${note?`<p class="sgkown">${esc(note)}</p>`:''}<div class="sgkedit" hidden><textarea rows="2">${esc(note||'')}</textarea><div class="mbtns"><button type="button" class="btn sm primary sgksave">Save</button><button type="button" class="btn sm ghost sgkcancel">Cancel</button>${note?'<button type="button" class="btn sm ghost sgkreset">Reset</button>':''}</div></div></div>`}).join('')}</div>`}
 function simSamples(m,limit=3){
   const c=m.kanji,out=[],seen=new Set();
   const add=(word,reading,meaning,ruby)=>{if(!word||seen.has(word)||out.length>=limit)return;seen.add(word);out.push({word,reading:reading||'',meaning_en:meaning||'',word_ruby:ruby||''})};
@@ -600,16 +628,14 @@ function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app
   simSync();const fresh=simNewAdded(g);simClearNew(g);const done=simIsDone(g);
   const tile=g.part_display||g.shared_part||g.kanji[0],D0=simDiff(g),D={};g.members.forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});
   const lab=g.shared_label&&g.shared_label!==tile?`<b>${esc(g.shared_label)}</b>`:'';
-  const stories=g.members.filter(m=>KBY[m.kanji]&&KBY[m.kanji].mnemonic);
-  const note=diffMark(g,D);
+  const note=diffMark(g,D),sound=simSoundLine(g);
   app.innerHTML=`<div class="sgd">
    <div class="sgh"><span class="sgp ja">${esc(tile)}</span><div class="sgt">${lab}${g.part_meaning?`${lab?' ':''}<span class="mut">${lab?'· ':''}${esc(g.part_meaning)}</span>`:''}</div><button type="button" class="btn sm ghost sgdb${done?' on':''}" id="sgdone" aria-pressed="${done}">${done?'✓ Done':'Mark done'}</button></div>
    <div class="sgcmp">${g.members.map(m=>{const d=D[m.kanji],part=simDiffShort(d),rd=rdHTMLRow(m);
      return `<button type="button" class="sgcell" data-k="${esc(m.kanji)}" aria-pressed="false"><span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${esc(m.kanji)}</span><span class="sgmean">${esc(simMean(m))}</span>${rd?`<span class="sgrd">${rd}</span>`:''}${part?`<span class="sgby"><b class="ja dp">${esc(part)}</b></span>`:''}</button>`}).join('')}</div>
    <div class="sgwords" hidden></div>
-   <div class="sgmem">${g.part_expect?`<p class="sgx">${esc(g.part_expect)}</p>`:''}${note?`<details class="sgnote"><summary>Full note</summary><p class="sgdiff">${note}</p></details>`:''}${stories.map(m=>storyHTML(m.kanji)).join('')}</div>
+   <div class="sgmem">${simKeyHTML(g,D)}${sound?`<p class="sgx">${esc(sound)}</p>`:''}${note?`<details class="sgnote"><summary>Full note</summary><p class="sgdiff">${note}</p></details>`:''}</div>
   </div>`;
-  app.querySelectorAll('.sgmem .mnemo').forEach((sec,i)=>{const m=stories[i],d=m&&D[m.kanji];if(!d)return;const cs=new Set((d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]/gu)||[]).filter(c=>c!==m.kanji&&!(g.shared_part||'').includes(c)));sec.querySelectorAll('.mpc:not(.res)').forEach(t=>{const b=t.querySelector('b');if(b&&cs.has(b.textContent.trim()))t.classList.add('dpt')})});
   const words=$('.sgwords');
   const paintWords=k=>{
     const m=g.members.find(x=>x.kanji===k);if(!m)return;
@@ -624,6 +650,18 @@ function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app
     paintWords(next)};
   $('.sgcmp').onclick=e=>{const c=e.target.closest('.sgcell');if(c)select(c.dataset.k)};
   words.onclick=e=>{if(e.target.closest('a'))return;const row=e.target.closest('.sgwi');if(row)row.classList.toggle('open')};
+  let key=$('.sgkey');
+  const onKey=e=>{
+    const row=e.target.closest('.sgkl');if(!row)return;
+    const c=row.dataset.c,ed=row.querySelector('.sgkedit');
+    if(e.target.closest('.sgked')){const open=ed.hidden;document.querySelectorAll('.sgkedit').forEach(x=>x.hidden=true);ed.hidden=!open;if(!ed.hidden){ed.querySelector('textarea').focus();ovOpen(()=>{ed.hidden=true})}else ovDrop();return}
+    if(e.target.closest('.sgkcancel')){ed.hidden=true;ovDrop();return}
+    if(e.target.closest('.sgksave')||e.target.closest('.sgkreset')){
+      ovDrop();const o=store.get('mnemo',{});
+      if(e.target.closest('.sgksave')){const v=row.querySelector('textarea').value.trim();if(v)o[c]=v;else delete o[c]}else delete o[c];
+      store.set('mnemo',o);key.outerHTML=simKeyHTML(g,D);key=$('.sgkey');key.onclick=onKey}
+  };
+  key.onclick=onKey;
   $('#sgdone').onclick=()=>{simMark(g,!simIsDone(g));simDetail(id)}
 }
 const LEVELS=['all','N5','N4','N3','N2','N1','other'];
@@ -1139,7 +1177,7 @@ function storyHTML(c){const x=KBY[c],m=x&&x.mnemonic;if(!m)return'';const own=st
    <p class="mstory">${own?`<span class="mown">your story</span> ${esc(own)}`:furiText(m.story)}</p>
    ${m.reading_hook?`<p class="mhook">🔉 ${furiText(m.reading_hook)}</p>`:''}${m.distinguish?`<p class="mdist">👀 ${esc(m.distinguish)}</p>`:''}
    <div class="medit" hidden><textarea rows="3" placeholder="Write a story that links the parts to the meaning…">${esc(own||'')}</textarea><div class="mbtns"><button class="btn sm primary msave">Save</button><button class="btn sm ghost mcancel">Cancel</button>${own?'<button class="btn sm ghost mreset">Reset to default</button>':''}</div></div></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mned,.msave,.mcancel,.mreset');if(!b)return;const box=b.closest('.mnemo'),c=box.dataset.c,ed=box.querySelector('.medit');e.stopPropagation();
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mned,.msave,.mcancel,.mreset');if(!b)return;const box=b.closest('.mnemo');if(!box)return;const c=box.dataset.c,ed=box.querySelector('.medit');e.stopPropagation();
   if(b.classList.contains('mned')||b.classList.contains('mcancel')){if(ed.hidden){ed.hidden=false;ed.querySelector('textarea').focus();ovOpen(()=>{ed.hidden=true})}else{ed.hidden=true;ovDrop()}return}
   ovDrop();
   const o=store.get('mnemo',{});if(b.classList.contains('msave')){const t=ed.querySelector('textarea').value.trim();if(t)o[c]=t;else delete o[c]}else delete o[c];store.set('mnemo',o);
@@ -1643,7 +1681,7 @@ function offlineRow(root){const box=root.querySelector('#aud');if(!box)return;
   paint()}
 
 window.addEventListener('hashchange',route);
-window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples}};
+window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples,keyInfo:simKeyInfo,sound:simSoundLine,keyHTML:simKeyHTML}};
 // ---- v129 swipe: Study grade cards ← Good, → Hard, ↑↓ Again (quick flick). Quiz play keeps ← next, → previous. Ignores left-edge (system back), slow vertical scrolls, h-scrollable areas, inputs.
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
