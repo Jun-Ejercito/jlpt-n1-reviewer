@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v138';
+const APP_VERSION='v139';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -1591,7 +1591,7 @@ function sIdx(){if(SIDX)return SIDX;const n=x=>hira(String(x||'')).toLowerCase()
    k:K.map(k=>({k,r:[...(k.onyomi||[]),...(k.kunyomi||[])].map(x=>n(x).replace(/[.\-]/g,'')),e:String(k.meaning_en||'').toLowerCase()}))};return SIDX}
 function doSearch(raw){const q0=raw.trim();if(!q0)return null;const x=sIdx(),nq=hira(q0).toLowerCase(),st=stemQ(nq),lat=/^[a-z0-9 '\-]+$/i.test(q0),kana=/^[ぁ-ゖー]+$/.test(nq);
   const has=t=>t.includes(st);const out={};
-  out.g=(window.GPAIRS||[]).flatMap(g=>g.patterns.filter(p=>{const pp=hira(p.p).replace(/[〜～]/g,'');return pp.includes(nq.replace(/[〜～]/g,''))||(nq.length>=2&&nq.includes(pp))||(lat&&p.en.toLowerCase().includes(nq))}).map(p=>({g,p})));
+  out.g=(window.GPAIRS||[]).flatMap(g=>g.patterns.filter(p=>{const pp=hira(p.p).replace(/[〜～]/g,'');return pp.includes(nq.replace(/[〜～]/g,''))||(nq.length>=2&&nq.includes(pp))||(lat&&(hira(p.en||'').toLowerCase().includes(nq)||hira(g.en||'').toLowerCase().includes(nq)||hira(g.title||'').toLowerCase().includes(nq)))}).map(p=>({g,p})));
   out.v=x.v.filter(o=>has(o.t)||(kana&&o.r.includes(nq))||(lat&&o.e.includes(nq))).map(o=>o.v);
   out.k=[...new Set([...q0].filter(c=>KBY[c]))].map(c=>KBY[c]).concat(x.k.filter(o=>!q0.includes(o.k.kanji)&&((kana&&nq.length>=2&&o.r.some(r=>r===nq||(nq.length>=3&&r.startsWith(nq))))||(lat&&nq.length>=3&&o.e.includes(nq)))).map(o=>o.k));
   const ks=new Set([...q0].filter(c=>KJ.test(c)));out.s=SIM.filter(g=>g.kanji.some(c=>ks.has(c)));
@@ -1633,7 +1633,7 @@ function gpairsView(id){app.innerHTML='<p class="mut">Loading…</p>';loadGP().t
   const st=VS[cur]||{};
   app.innerHTML=`<div class="ph"><h1 class="pt">Grammar pairs 似た文法</h1></div><div class="search"><input type="search" id="s" placeholder="Search patterns…" value="${esc(st.q||'')}"><span class="mut sm" id="cnt"></span></div><div id="sl" class="sgrid"></div>`;
   const draw=()=>{const t=hira($('#s').value.trim()).toLowerCase();const f=GP.filter(g=>!t||hira([g.title,g.en,...g.patterns.flatMap(p=>[p.p,p.ja,p.en])].join(' ')).toLowerCase().includes(t));$('#cnt').textContent=`${f.length} groups`;
-    $('#sl').innerHTML=f.map(g=>`<a class="stile gtile" href="#gpairs/${g.id}"><span class="stp ja gtp">${furiText(g.patterns[0].p)}</span><span class="stm">${furiText(g.title)}</span><span class="stk ja">${g.patterns.slice(1).map(p=>furiText(p.p)).join('・')}</span></a>`).join('')};
+    $('#sl').innerHTML=f.map(g=>`<a class="stile gtile" href="#gpairs/${g.id}"><span class="stp ja gtp">${furiText(g.patterns[0].p)}</span><span class="stm">${furiText(g.title)}</span>${g.en?`<span class="gten">${esc(g.en)}</span>`:''}<span class="stk ja">${g.patterns.slice(1).map(p=>furiText(p.p)).join('・')}</span></a>`).join('')};
   $('#s').oninput=draw;draw();const y=(SCR[NAV.k]||{}).y;if(y)window.scrollTo(0,y)}).catch(()=>{app.innerHTML='<div class="card">Could not load grammar pairs (offline?).</div>'})}
 
 /* ---- Offline audio (service worker + Cache API) ---- */

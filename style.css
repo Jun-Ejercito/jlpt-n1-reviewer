@@ -1385,3 +1385,12 @@ html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
 .qquick{margin:0 0 8px}
 .qsecs{margin:0 0 10px}
 .seccard.compact .stx b{white-space:nowrap}
+
+/* v139: grammar-pair tile English shared meaning */
+.stile.gtile{aspect-ratio:auto;min-height:0;height:auto;justify-content:flex-start;padding:12px 10px;gap:5px}
+.gtile .gten{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:.72em;line-height:1.35;color:var(--mut);font-weight:400;max-width:100%;text-align:center;overflow-wrap:anywhere;word-break:break-word}
+.gtile .stm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:340px){
+  .gtile .gtp{font-size:1.25em}
+  .gtile .gten{font-size:.68em;line-height:1.3}
+}
