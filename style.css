@@ -1327,3 +1327,61 @@ html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
 .dknt{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:10px}
 .dkns .pspanel{max-height:80vh}
 @media (prefers-reduced-motion:reduce){.dkc,.dkpb i{transition:none}}
+
+/* v138: streamlined Home, compact Quiz sections, Progress today, Settings backup dot */
+.htop{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 2px 12px}
+.hdate{font-size:.92em;font-weight:600;letter-spacing:.01em}
+.hsk{display:inline-flex;align-items:center;gap:4px;font-size:.82em;color:var(--mut);white-space:nowrap}
+.hsk .ico{width:15px;height:15px;color:var(--accent);flex:none}
+.hhero{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;padding:16px 18px;margin:0 0 14px;text-decoration:none;color:#fff;background:var(--accent);border-radius:var(--r);box-shadow:var(--shadow);border:0}
+.hhero b{font-size:1.12em;font-weight:700;letter-spacing:.01em}
+.hhero .hcounts{opacity:.9;font-size:.82em;font-weight:400}
+.hmrow{display:flex;align-items:center;gap:8px;width:100%;margin-top:2px}
+.hmbar{flex:1;display:block;height:5px;border-radius:99px;background:color-mix(in srgb,var(--line) 80%,transparent);overflow:hidden;min-width:0}
+.hmbar i{display:block;height:100%;width:0;max-width:100%;border-radius:99px;background:var(--accent)}
+.hmbar.met i{background:var(--ok)}
+.hmmin{flex:none;font-size:.75em;font-weight:500;color:var(--mut);white-space:nowrap}
+.hhero .hmbar{background:rgba(255,255,255,.28)}
+.hhero .hmbar i{background:#fff}
+.hhero.met .hmbar i{background:#8ee7b0}
+.hhero .hmmin,.hhero .hdays{color:rgba(255,255,255,.9)}
+.hdays{font-size:.75em;font-weight:400;opacity:.88}
+.hsc{margin:0}
+.hsl{min-height:72px;border-radius:var(--r);padding:10px 4px;gap:4px}
+.hsl small{min-height:1.15em;line-height:1.15}
+@media(max-width:340px){
+  .hsl{font-size:.7em;padding:8px 1px;min-height:68px}
+  .hhero{padding:14px 14px}
+  .hdate{font-size:.86em}
+}
+
+.hb.bkdot{position:relative}
+.hb.bkdot::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.sbkcta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:2px 0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--accent-soft)}
+.sbkcta small{display:block;font-size:.78em;margin-top:1px}
+.sver{margin-top:var(--s5);margin-bottom:4px}
+.ssh small,.pt small,.qh2 small{font-size:.7em;font-weight:500;color:var(--mut);margin-left:.2em;font-family:var(--font);letter-spacing:0}
+
+.qquick{margin:0 0 12px}
+.qquick .btn{min-height:40px}
+.qsecs{margin:0 0 14px}
+.qh2{font-size:1em;font-weight:600;margin:0 0 8px}
+.secgrid.compact{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.secwrap{display:flex;flex-direction:column;gap:4px;min-width:0}
+.seccard.compact{padding:10px 6px;border-radius:var(--r);gap:6px 4px;grid-template-columns:1fr;grid-template-areas:"g" "t" "m";justify-items:center;text-align:center;box-shadow:none}
+.seccard.compact:hover{transform:none}
+.seccard.compact .sg{width:30px;height:30px;font-size:1em;border-radius:9px}
+.seccard.compact .stx{display:flex;flex-direction:column;align-items:center;gap:0;min-width:0;width:100%}
+.seccard.compact .stx b{font-size:.72em;font-family:var(--font);font-weight:600;line-height:1.25;font-style:normal}
+.seccard.compact .stx small{font-size:.65em;color:var(--mut);font-family:var(--font)}
+.seccard.compact .smeta{font-size:.65em;color:var(--mut);display:flex;gap:4px;justify-content:center}
+.sectips{font-size:.75em;color:var(--accent);text-align:center;text-decoration:none;padding:2px 0}
+
+.ptoday{padding:14px 16px;margin:0 0 12px;border-radius:var(--r)}
+.ptoday .qh2{margin-bottom:10px}
+.ptoday .pill-btn{margin-top:10px}
+.td-n3{grid-template-columns:repeat(3,1fr)}
+.card.today{margin-bottom:18px;overflow:visible;padding-bottom:18px}
+.qquick{margin:0 0 8px}
+.qsecs{margin:0 0 10px}
+.seccard.compact .stx b{white-space:nowrap}

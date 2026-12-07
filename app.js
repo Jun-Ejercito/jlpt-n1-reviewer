@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v137';
+const APP_VERSION='v138';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -74,43 +74,21 @@ function ring(p,label,sub,size=96,color='var(--accent)'){const r=40,C=2*Math.PI*
 /* ---------- Home dashboard ---------- */
 function secStats(sec){const cs=store.get('catStats',{});let a=0,k=0;for(const cat of new Set(Q.filter(q=>secOf(q)===sec).map(q=>q.category))){a+=(cs[cat]||{}).a||0;k+=(cs[cat]||{}).c||0}return{a,k}}
 function home(){
-  const missed=store.get('missed',[]),st=store.get('stats',{answered:0,correct:0});
-  const goal=store.get('goal',20),today=store.get('daily',{})[dayKey()]||0,last=store.get('last','');
-  const h=new Date().getHours(),greet=h<5?'こんばんは':h<11?'おはようございます':h<18?'こんにちは':'こんばんは';
   const d=new Date(),dateJa=`${d.getMonth()+1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
-  const lastName={quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike kanji',tips:'読解 Tips',progress:'Progress'}[(last||'').split('/')[0]];
-  const sk=streak(),acc=pct(st.correct,st.answered);
-  app.innerHTML=`<p class="hgreet mut">${dateJa} · ${greet}</p>
+  const sk=goalStreak(),due=mistDue().length,tot=Object.keys(mistDB()).filter(id=>QBY[id]).length;
+  app.innerHTML=`<div class="htop"><span class="hdate">${dateJa}</span><span class="hsk">${ICONS.flame} ${sk} day${sk===1?'':'s'}</span></div>
   ${todayBtn()}
-  ${goalLine()}
-  ${bkNeedRemind()?`<div class="bkrem" id="bkrem"><span>${bkAgeDays()>=1e8?'No backup yet':'No backup for '+bkAgeDays()+' days'}</span><button class="lnk" id="bkgo">Back up</button><button class="lnk mut" id="bkno" aria-label="Remind me later">Later</button></div>`:''}
-  <nav class="hsc">${[['#mistakes','✕','Mistakes',Object.keys(mistDB()).filter(id=>QBY[id]).length||''],['#gpairs','文','Grammar pairs',''],['#mock','模','Mock exam',''],['#road','道','Road','']].map(([h,i,l,n])=>`<a href="${h}" class="hsl"><span class="hsi ja">${i}</span><span>${l}</span>${n?`<small class="mut">${n}</small>`:''}</a>`).join('')}</nav>
-  <details class="hsec"><summary>Study details 学習</summary>${todayCard(buildQueue('mixed'))}</details>
-  <div class="hq"><button class="btn ghost" id="qqs">${ICONS.bolt} Quick quiz <small class="mut">10 questions</small></button>${missed.length?`<button class="btn ghost" id="qms">${ICONS.redo} Review missed <small class="mut">${missed.length}</small></button>`:''}</div>
-  <details class="hsec"><summary>Today's goal & stats</summary><section class="hero2">
-   <div class="hero-txt"><h1 class="htitle">今日も一歩ずつ。</h1><p class="mut sm">${Q.length} questions · ${V.length} words · ${K.length} kanji</p>
-    ${last&&lastName?`<a class="btn ghost pill-btn" href="#${esc(last)}">${ICONS.play} Continue · ${lastName}</a>`:`<a class="btn ghost pill-btn" href="#quiz">${ICONS.play} Start studying</a>`}</div>
-   <div class="hero-ring">${ring(pct(today,goal),`${today}<span>/${goal}</span>`,'today',112)}
-    <div class="goalctl"><button class="btn sm ghost" id="gm" aria-label="Lower daily goal">−</button><span class="mut sm">goal</span><button class="btn sm ghost" id="gp" aria-label="Raise daily goal">＋</button></div></div>
-  </section>
-  <div class="statrow">
-   <div class="mini"><span class="mi">${ICONS.flame}</span><div><b>${sk}</b><small>day${sk===1?'':'s'} streak</small></div></div>
-   <div class="mini"><span class="mi ind">${ICONS.progress}</span><div><b>${acc}%</b><small>accuracy · ${st.correct}/${st.answered}</small></div></div>
-  </div></details>
-  <details class="hsec"><summary>Sections 分野</summary>
-  <div class="secgrid">${SECTIONS.map((sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null;
-    return `<button class="seccard s${i}" data-sec="${esc(sec)}"><span class="sg">${SEC_INFO[sec].glyph}</span><span class="stx"><b>${sec}</b><small>${SEC_INFO[sec].en}</small></span>
-     <span class="smeta"><span>${n} questions</span><span>${p===null?'not tried':p+'% · '+x.k+'/'+x.a}</span></span><span class="sbar"><i style="width:${p||0}%"></i></span></button>`}).join('')}</div></details>
-  <a class="hrow" href="#tips"><span>${ICONS.bulb}</span><b>読解 Tips</b><span class="chev">${ICONS.chev}</span></a>
-  <p class="ver">JLPT N1 Reviewer · ${APP_VERSION}</p>`;
-  if($('#bkgo')){$('#bkgo').onclick=()=>bkExport().then(ok=>{if(ok)home()});$('#bkno').onclick=()=>{store.set('bkSnooze',Date.now()+3*864e5);$('#bkrem').remove()}}
-  $('#gm').onclick=()=>{store.set('goal',Math.max(5,goal-5));home()};$('#gp').onclick=()=>{store.set('goal',Math.min(200,goal+5));home()};
+  <nav class="hsc" aria-label="Shortcuts">
+    <button type="button" class="hsl" id="htm"><span class="hsi">✕</span><span>Mistakes</span><small class="mut">${due} due · ${tot}</small></button>
+    <a href="#gpairs" class="hsl"><span class="hsi ja">文</span><span>Grammar pairs</span></a>
+    <a href="#mock" class="hsl"><span class="hsi ja">模</span><span>Mock exam</span></a>
+    <a href="#road" class="hsl"><span class="hsi ja">道</span><span>Road</span></a>
+  </nav>`;
   const o=store.get('quizOpts',{cat:'',shuffle:true,n:10,autoplay:false});
-  $('#qqs').onclick=()=>{nav('quiz/play',()=>{start(smartPick(Q,10,'all'),{...o,shuffle:true},false,10);S.rkey='all'})};
-  if($('#qms'))$('#qms').onclick=()=>{nav('quiz/play',()=>start(shuffle(Q.filter(q=>missed.includes(q.id))),o,true))};
-  app.querySelectorAll('.seccard').forEach(b=>b.onclick=()=>{const sec=b.dataset.sec;store.set('quizOpts',{...o,cats:[sec]});nav('quiz/play',()=>{start(smartPick(Q.filter(q=>secOf(q)===sec),o.n||10,sec),{...o,cat:sec,shuffle:true},false,o.n||10);S.rkey=sec})});
+  $('#htm').onclick=()=>{if(due>0)nav('quiz/play',()=>start(shuffle(mistDue()),o,true));else location.hash='#mistakes'};
   if(store.get('wordsFilter',null)===null)store.set('wordsFilter',false);
 }
+
 let pending=null;function nav(h,fn){pending=fn;if(location.hash==='#'+h)route();else location.hash=h}
 
 /* ---------- Progress ---------- */
@@ -122,7 +100,17 @@ function progress(){
   const weak=tried.length?tried.reduce((m,r)=>r.k/r.a<m.k/m.a?r:m):null;
   const days=[...Array(7)].map((_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return{k:dayKey(t),l:'日月火水木金土'[t.getDay()],n:d[dayKey(t)]||0}});
   const mx=Math.max(5,...days.map(x=>x.n));
-  app.innerHTML=`<h1 class="pt">Progress 進捗</h1>
+  const g=goalMin(),mn=minsOn(),met=mn>=g,h=new Date().getHours(),skg=goalStreak(),left=g-mn;
+  const last=store.get('last',''),lastName={quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike kanji',tips:'読解 Tips',study:'Study',today:'Today',mistakes:'Mistakes',gpairs:'Grammar pairs',road:'Road',mock:'Mock exam'}[(last||'').split('/')[0]];
+  const qmix=buildQueue('mixed'),est=Math.max(1,Math.ceil((qmix.due*10+(qmix.nw+qmix.nk)*25)/60));
+  const risk=!met&&h>=19?`<p class="gwarn">${skg?`Streak at risk · ${left} min to go`:`${left} min to reach today’s goal`}</p>`:'';
+  app.innerHTML=`<h1 class="pt">Progress <small>進捗</small></h1>
+  <div class="card ptoday"><h2 class="qh2">Today's goal</h2>${minsBar(mn,g)}${risk}
+    ${last&&lastName?`<a class="btn ghost pill-btn" href="#${esc(last)}">${ICONS.play} Continue · ${lastName}</a>`:''}</div>
+  <div class="card today"><div class="td-h"><div><b>Today's study</b> <small class="mut">学習</small></div></div>
+   <div class="td-n td-n3"><div><b>${qmix.due}</b><small>due</small></div><div><b>${qmix.avail}</b><small>new avail.</small></div><div><b>~${qmix.items.length?est:0}</b><small>min</small></div></div>
+   ${qmix.pri?`<p class="sm td-p">🎯 ${qmix.pri} word${qmix.pri>1?'s':''} from quiz mistakes queued</p>`:''}
+   <div class="td-a"><a class="btn primary" href="#study/mixed">${qmix.items.length?'▶ Start':'✓ All done — study more'}</a><a class="btn ghost" href="#study">Options</a></div></div>
   <div class="totals">${[['Answered',st.answered],['Correct',st.correct],['Accuracy',pct(st.correct,st.answered)+'%'],['Words known',`${known}/${V.length}`],['Kanji viewed',`${kv.length}/${K.length}`],['Streak',streak()+'🔥']].map(([l,v])=>`<div class="card tot"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
   ${weak&&weak.k/weak.a<1?`<div class="card callout">🎯 Weakest section: <b>${esc(weak.c)}</b> — ${pct(weak.k,weak.a)}% (${weak.k}/${weak.a}). <button class="btn sm primary" id="pw">Practice it</button></div>`:''}
   <div class="card"><h3>Last 7 days</h3><div class="chart">${days.map(x=>`<div class="bar-c"><span class="bv">${x.n||''}</span><div class="bar" style="height:${x.n?Math.max(6,x.n*100/mx):2}%"></div><span class="bl">${x.l}</span></div>`).join('')}</div></div>
@@ -130,7 +118,7 @@ function progress(){
    <p class="mut sm">Section stats are counted from this version onward; overall totals include earlier answers.</p></details>
   ${paceHTML()}
   ${srsStatsHTML()}
-  <button class="btn danger" id="reset">Reset all progress</button><p class="ver">App version ${APP_VERSION} · ${Q.length} questions · ${V.length} words · ${K.length} kanji</p>`;
+  <button class="btn danger" id="reset">Reset all progress</button>`;
   $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
   wireBackup();
   if($('#pw'))$('#pw').onclick=()=>{const o=store.get('quizOpts',{});nav('quiz/play',()=>start(shuffle(Q.filter(q=>secOf(q)===weak.c)),{...o,cat:weak.c},false))};
@@ -140,7 +128,15 @@ function progress(){
 let S=null;
 function quizSetup(){
   const cats=SECTIONS.filter(x=>Q.some(q=>secOf(q)===x)),missed=store.get('missed',[]),o=store.get('quizOpts',{cats:[],shuffle:true,n:10,autoplay:false});let sel=selCats(o);
-  app.innerHTML=`<h1 class="pt">Quiz 問題</h1>${S&&!S.done?`<a class="card resq" href="#quiz/play">▶ <b>Resume your quiz</b> <span class="mut sm">· question ${S.si+1}/${S.steps.length}</span></a>`:''}<div class="card form">
+  const secCards=cats.map((sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null,inf=SEC_INFO[sec];
+    const tip=sec==='読解'?`<a class="sectips" href="#tips">読解 Tips</a>`:'';
+    const en={ '文字・語彙':'Vocab','文法':'Grammar','読解':'Reading' }[sec]||inf.en;
+    return `<div class="secwrap"><button type="button" class="seccard compact s${i}" data-sec="${esc(sec)}"><span class="sg">${inf.glyph}</span><span class="stx"><b>${esc(en)}</b><small>${esc(sec)}</small></span>
+     <span class="smeta"><span>${n}</span>${p!=null?`<span>${p}%</span>`:''}</span></button>${tip}</div>`}).join('');
+  app.innerHTML=`<h1 class="pt">Quiz <small>問題</small></h1>${S&&!S.done?`<a class="card resq" href="#quiz/play">▶ <b>Resume your quiz</b> <span class="mut sm">· question ${S.si+1}/${S.steps.length}</span></a>`:''}
+  <div class="qquick"><button class="btn ghost" id="qqs">${ICONS.bolt} Quick quiz <small class="mut">10</small></button></div>
+  <div class="qsecs"><h2 class="qh2">Sections <small>分野</small></h2><div class="secgrid compact">${secCards}</div></div>
+  <div class="card form">
   <div class="msec"><span class="lbl">Section</span><div class="secpills" id="secp" role="group" aria-label="Sections"><button type="button" class="spill" data-c="" aria-pressed="false">全部 All <small>${Q.length}</small></button>${cats.map(c=>`<button type="button" class="spill" data-c="${esc(c)}" aria-pressed="false">${esc(c)} <small>${Q.filter(q=>secOf(q)===c).length}</small></button>`).join('')}</div><p class="mut sm" id="selc"></p></div>
   <label><span class="lbl">Number of questions</span><input id="n" type="number" min="1" max="${Q.length}" value="${o.n}"></label>
   <label class="sw"><input type="checkbox" id="shuf" ${o.shuffle?'checked':''}><span></span> Shuffle questions <small class="mut">· unseen first</small></label>
@@ -153,6 +149,8 @@ function quizSetup(){
   app.querySelectorAll('.spill').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(!c)sel=[];else{sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c];if(sel.length>=cats.length)sel=[]}sel=SECTIONS.filter(x=>sel.includes(x));store.set('quizOpts',{...store.get('quizOpts',{}),cats:sel});paint()});
   $('#go').onclick=()=>{const x=opts();const rk=rkeyCats(x.cats);let p=poolOf(rk);p=roundPick(p,x.n,rk,!x.shuffle);if(!p.length){toast('Everything here is scheduled for review later');return}nav('quiz/play',()=>{start(p,x,false,x.n);S.rkey=rk})};
   $('#rm').onclick=()=>{const x=opts();let p=Q.filter(q=>missed.includes(q.id));if(x.shuffle)p=shuffle(p);nav('quiz/play',()=>start(p,x,true))};
+  $('#qqs').onclick=()=>{nav('quiz/play',()=>{start(smartPick(Q,10,'all'),{...o,shuffle:true},false,10);S.rkey='all'})};
+  app.querySelectorAll('.seccard').forEach(b=>b.onclick=()=>{const sec=b.dataset.sec;store.set('quizOpts',{...o,cats:[sec]});nav('quiz/play',()=>{start(smartPick(Q.filter(q=>secOf(q)===sec),o.n||10,sec),{...o,cat:sec,shuffle:true},false,o.n||10);S.rkey=sec})});
 }
 // v39: ~60% of a random quiz comes from the least-attempted questions (passage groups = one unit, min member count)
 // v81: unseen-first rounds per filter ('all' or a section). A question counts as seen when shown; passages stay whole;
@@ -823,7 +821,8 @@ function closeSheet(){closeSheetRaw();ovDrop()}
 function seg3(id,opts,curv){return `<div class="sseg" id="${id}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" class="${String(v)===String(curv)?'on':''}">${l}</button>`).join('')}</div>`}
 function openSettings(){if(sheet)return;const qo=store.get('quizOpts',{}),cfg=srsCfg();
   sheet=document.createElement('div');sheet.className='ssheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Settings');
-  sheet.innerHTML=`<div class="ssbg"></div><div class="sspanel"><div class="ssh"><b>Settings 設定</b><button class="hb icon" id="ssx" aria-label="Close">✕</button></div>
+  sheet.innerHTML=`<div class="ssbg"></div><div class="sspanel"><div class="ssh"><b>Settings <small>設定</small></b><button class="hb icon" id="ssx" aria-label="Close">✕</button></div>
+   ${bkNeedRemind()?`<div class="sbkcta" id="bkcta"><div><b>Back up</b><small class="mut">${bkAgeDays()>=1e8?'No backup yet':'No backup for '+bkAgeDays()+' days'}</small></div><button type="button" class="btn primary sm" id="bkgo">Back up</button></div>`:''}
    <label class="srow"><span>Furigana ふりがな</span><input type="checkbox" id="hf" ${furiOn?'checked':''}></label>
    <div class="srow"><span>Theme</span>${seg3('sth',[['light','Light'],['dark','Dark'],['auto','Auto']],store.get('theme','auto'))}</div>
    <div class="srow"><span>Text size</span>${seg3('sts',[['s','S'],['m','M'],['l','L'],['xl','XL']],store.get('ts','m'))}</div>
@@ -834,16 +833,17 @@ function openSettings(){if(sheet)return;const qo=store.get('quizOpts',{}),cfg=sr
    <div class="srow"><span>Daily goal <small class="mut">active study minutes</small></span>${seg3('sgm',[[10,'10'],[20,'20'],[30,'30'],[45,'45'],[60,'60']],goalMin())}</div>
    <div class="srow"><span>JLPT exam date <small class="mut">${esc(fmtExam(examDate()))}${store.get('examDate','')?'':' · next JLPT'}</small></span><input type="date" id="sed" class="sdate" value="${examDate()}" min="${dayKey()}"></div>
    <div class="srow sbk"><span>Backup &amp; restore <small class="mut" id="bkl">${bkLastHTML()}</small></span><div class="bkbtns"><button class="btn sm" id="bkx">Export</button><label class="btn sm">Import<input type="file" id="bki" accept="application/json,.json" hidden></label></div></div>
-   <p class="mut sm scred">Stroke order data: <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p><div class="slinks2"><a href="#studyguide">How to study →</a><a href="#progress">Progress →</a></div></div>`;
+   <p class="mut sm scred">Stroke order data: <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></p><div class="slinks2"><a href="#studyguide">How to study →</a><a href="#progress">Progress →</a></div>
+   <p class="ver sver">JLPT N1 Reviewer · ${APP_VERSION} · ${Q.length} questions · ${V.length} words · ${K.length} kanji</p></div>`;
   document.body.appendChild(sheet);requestAnimationFrame(()=>sheet&&sheet.classList.add('show'));ovOpen(closeSheetRaw);
   const q=s=>sheet.querySelector(s);q('#ssx').onclick=closeSheet;q('.ssbg').onclick=closeSheet;
   q('#hf').onchange=e=>{furiOn=e.target.checked;store.set('furigana',furiOn);applyFuri()};
   const segw=(id,fn)=>q('#'+id).querySelectorAll('button').forEach(b=>b.onclick=()=>{q('#'+id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v)});
   segw('sth',v=>{store.set('theme',v);applyTheme()});
   segw('sts',v=>{store.set('ts',v);document.documentElement.dataset.ts=v;document.querySelectorAll('.aats i').forEach(i=>i.textContent=v.toUpperCase())});
-  segw('sss',v=>{store.set('srsCfg',{ss:+v})});segw('sgm',v=>{store.set('goalMin',+v);if(cur==='home')home()});
+  segw('sss',v=>{store.set('srsCfg',{ss:+v})});segw('sgm',v=>{store.set('goalMin',+v);if(cur==='home')home();if(cur==='progress')progress()});
   q('#ssc').onchange=e=>store.set('quizOpts',{...store.get('quizOpts',{}),sc:e.target.checked});
-  q('#sfm').onchange=e=>{store.set('focus',e.target.checked);applyFocus()};offlineRow(sheet);wireBackup(sheet);q('#sed').onchange=e=>{const v=e.target.value;store.set('examDate',v&&v>=dayKey()?v:'');const sm=e.target.previousElementSibling.querySelector('small');if(sm)sm.textContent=fmtExam(examDate())+(store.get('examDate','')?'':' · next JLPT');if(cur==='today')todayView()}}
+  q('#sfm').onchange=e=>{store.set('focus',e.target.checked);applyFocus()};offlineRow(sheet);wireBackup(sheet);q('#sed').onchange=e=>{const v=e.target.value;store.set('examDate',v&&v>=dayKey()?v:'');const sm=e.target.previousElementSibling.querySelector('small');if(sm)sm.textContent=fmtExam(examDate())+(store.get('examDate','')?'':' · next JLPT');if(cur==='today')todayView();if(cur==='home')home()}}
 function applyFocus(){const on=store.get('focus',false)&&/^(quiz\/play|study\/)/.test(cur||'');document.documentElement.classList.toggle('focusm',on);document.querySelectorAll('.fmt').forEach(b=>b.setAttribute('aria-pressed',store.get('focus',false)))}
 const fmBtns=()=>`<button class="aa fonly fbk" type="button" aria-label="Back">←</button><button class="aa fmt" type="button" aria-pressed="${store.get('focus',false)}" aria-label="Focus mode" title="Focus mode">⛶</button>`;
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.fbk')){goBack();return}const b=e.target.closest&&e.target.closest('.fmt');if(!b)return;store.set('focus',!store.get('focus',false));applyFocus()});
@@ -874,7 +874,7 @@ const TABS=[['home',ICONS.home,'Home'],['quiz',ICONS.quiz,'Quiz'],['vocab',ICONS
 const TITLES={home:'JLPT N1',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
 function header(){const h=$('header'),root=(cur||'home').split('/')[0],showBack=NAV.d>0||root!=='home';
   h.innerHTML=`${showBack?`<button class="hb icon" id="hbk" aria-label="Back">${ICONS.back}</button>`:'<span class="hbsp"></span>'}<a href="#home" class="htl">${esc(TITLES[root]||'JLPT N1')}</a>
-   <span class="hbr"><a class="hb icon" id="hsr" href="#search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><button class="hb icon" id="hs" aria-label="Settings" title="Settings">⚙</button></span>`;
+   <span class="hbr"><a class="hb icon" id="hsr" href="#search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><button class="hb icon${bkNeedRemind()?' bkdot':''}" id="hs" aria-label="Settings" title="Settings">⚙</button></span>`;
   if($('#hbk'))$('#hbk').onclick=goBack;$('#hs').onclick=openSettings;
   const tabRoot=(root==='kanjicards'||root==='similar')?'kanji':(root==='tips'||root==='study'||root==='studyguide'||['today','mistakes','rq','search','gpairs','drills','drill','recall','road'].includes(root))?'home':root;
   $('#tabs').innerHTML=TABS.map(([k,i,l])=>`<a href="#${k==='kanji'&&store.get('kanjiMode','grid')==='cards'?'kanjicards':k}" data-tab="${k}" class="tab${tabRoot===k?' on':''}" ${tabRoot===k?'aria-current="page"':''}><span class="ti">${i}</span><span>${l}</span></a>`).join('');
@@ -888,7 +888,7 @@ function route(){if(S&&S.view!=null){S.si=S.view;S.ans={...((S.past||{})[S.view]
   snap();const prev=NAV,st=history.state;
   if(st&&st.k!=null)NAV={k:st.k,d:st.d||0};else{NAV={k:++navCtr,d:cur?prev.d+1:0};history.replaceState(NAV,'');sessionStorage.setItem('n1_navk',navCtr)}
   const fresh=!!pending||!SCR[NAV.k];
-  cur=h;if(h!=='home')store.set('last',h);header();applyFocus();document.documentElement.dataset.r=h.split('/')[0];if(audio)audio.pause();
+  cur=h;if(h!=='home'&&!h.startsWith('progress'))store.set('last',h);header();applyFocus();document.documentElement.dataset.r=h.split('/')[0];if(audio)audio.pause();
   const [p,arg]=h.split('/');const a=arg&&decodeURIComponent(arg);
   if(p==='quiz'){if(a==='play'){if(pending){const f=pending;pending=null;if(f()===false)return history.back()}else if(S||QSESS[NAV.k]){const e=QSESS[NAV.k];if(e){try{const o=deserS(e);if(!S||o.sid!==S.sid)S=o}catch(_){}}resumeQuiz()}else{pending=null;return replaceTo('quiz')}}else{pending=null;quizSetup()}}else render(p,a);
   const sv=fresh?null:SCR[NAV.k];if(sv&&sv.open){const ds=app.querySelectorAll('details');sv.open.forEach(i=>{if(ds[i])ds[i].open=true})}
@@ -1236,7 +1236,10 @@ function bkLastHTML(){const l=store.get('lastBackup','');if(!l)return 'Never bac
 function bkAgeDays(){const l=store.get('lastBackup','');return l?Math.floor((Date.now()-new Date(l))/864e5):1e9}
 function bkNeedRemind(){const st=store.get('stats',{answered:0});if(!(st.answered>0)&&!Object.keys(store.get('srs',{})).length)return false;
   if(bkAgeDays()<7)return false;const sn=store.get('bkSnooze',0);return !(sn&&Date.now()<sn)}
-function wireBackup(root=document){const x=root.querySelector('#bkx');if(!x)return;x.onclick=()=>bkExport().then(ok=>{if(ok){const l=root.querySelector('#bkl');if(l)l.textContent=bkLastHTML()}});
+function paintBkDot(){const hs=document.getElementById('hs');if(hs)hs.classList.toggle('bkdot',bkNeedRemind())}
+function wireBackup(root=document){const after=ok=>{if(!ok)return;const l=root.querySelector('#bkl');if(l)l.textContent=bkLastHTML();paintBkDot();const cta=root.querySelector('#bkcta');if(cta&&!bkNeedRemind())cta.remove()};
+  const x=root.querySelector('#bkx');if(x)x.onclick=()=>bkExport().then(after);
+  const go=root.querySelector('#bkgo');if(go)go.onclick=()=>bkExport().then(after);
   const i=root.querySelector('#bki');if(i)i.onchange=e=>{bkImportFile(e.target.files[0]);e.target.value=''}}
 function studyGuide(){app.innerHTML=`<div class="ph"><h1 class="pt">How to study 学習法</h1></div>
  <div class="card guidec"><h3>Why this works</h3><p><b>Active recall</b> — trying to pull the answer out of memory <i>before</i> you see it strengthens memory far more than re-reading. Every card asks you to produce something: a reading, a meaning, a word, the right kanji.</p>
@@ -1552,9 +1555,12 @@ function planHTML(){const p=dayPlan();return `<div class="card plan"><div class=
 </div>`}
 const TD_STEPS=[['Reviews','復習'],['Quiz','問題'],['New cards','新しい']];
 function tdDots(step){return `<span class="tdots" aria-label="Step ${Math.min(step+1,3)} of 3">${[0,1,2].map(i=>`<i class="${i<step?'done':i===step?'on':''}"></i>`).join('')}</span>`}
-function todayBtn(){const t=tdState(),q=buildQueue('mixed'),nw=q.items.length-q.due;
+function minsBar(n,g){const met=n>=g,pc=g?Math.min(100,n*100/g):0;
+  return `<span class="hmrow"><span class="hmbar${met?' met':''}" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${n}" aria-label="${n} of ${g} minutes today"><i style="width:${pc}%"></i></span><span class="hmmin">${n} / ${g} min</span></span>`}
+function todayBtn(){const t=tdState(),q=buildQueue('mixed'),nw=q.items.length-q.due,g=goalMin(),n=minsOn();
   const lbl=t.step>=3?'Today complete ✓':t.step===0?'Start today':'Continue today';
-  return `<a class="btn primary todayb" href="#today"><span class="tdl"><b>▶ ${lbl}</b><small>${q.due} review${q.due===1?'':'s'} · 10 quiz · ${nw} new · ${Math.max(0,daysLeft())}d to N1</small></span>${tdDots(t.step)}</a>`}
+  const days=Math.max(0,daysLeft());
+  return `<a class="hhero${n>=g?' met':''}" href="#today"><b>${lbl}</b><small class="hcounts">${q.due} review${q.due===1?'':'s'} · 10 quiz · ${nw} new</small>${minsBar(n,g)}<small class="hdays">${days} day${days===1?'':'s'} to N1</small></a>`}
 function todayView(){const t=tdState(),q=buildQueue('mixed'),nw=q.items.length-q.due;
   if(t.step===0&&q.due===0){t.step=1;tdSave(t)}
   const cnt=[`${q.due} due`,(()=>{const k=mistDue().length;return k?`10 questions · ${Math.min(k,10)} mistake${k>1?'s':''} due`:'10 questions'})(),`${nw} cards`],res=[t.r.rev?`${t.r.rev} reviewed`:'',t.r.quiz?`${t.r.quiz.s}/${t.r.quiz.n} correct`:'',t.r.nw?`${t.r.nw} learned`:''];
