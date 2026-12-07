@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v134';
+const APP_VERSION='v135';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -586,11 +586,16 @@ function simSamples(m,limit=3){
   for(const v of rest)pushV(v);
   if(m.sample&&m.sample.word)add(m.sample.word,m.sample.reading,m.sample.meaning_en,m.sample.word_ruby);
   return out}
+function rdHTMLRow(m){
+  const on=m.onyomi||[],kun=m.kunyomi||[];
+  const onH=on.length?onHTML(on,1):'';
+  if(!kun.length)return onH;
+  const kunH=kunHTML(kun.slice(0,1),1)+(kun.length>1?'<span class="rdmore">…</span>':'');
+  return [onH,kunH].filter(Boolean).join(' ')}
 function simWordHTML(v){
   const ja=v.word_ruby&&/<ruby>/.test(v.word_ruby)?v.word_ruby:esc(v.word);
   const rd=v.reading&&v.reading!==v.word?((v.word_ruby&&/<ruby>/.test(v.word_ruby))?`<span class="offuri exr">${esc(v.reading)}</span>`:`<span class="exr">${esc(v.reading)}</span>`):'';
-  const w=VW[v.word]?`<a class="sgww ja" href="#vocab/${encodeURIComponent(v.word)}">${ja}</a>`:`<span class="sgww ja">${ja}</span>`;
-  return `<li class="sgwi">${w}${rd} <span class="mut">${esc(v.meaning_en)}</span></li>`}
+  return `<li class="sgwi"><button type="button" class="sgwbtn"><span class="sgww ja">${ja}</span><span class="sgwmeta">${rd} <span class="mut">${esc(v.meaning_en)}</span></span></button></li>`}
 function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app.innerHTML='<div class="card">Group not found.</div>';return}
   simSync();const fresh=simNewAdded(g);simClearNew(g);const done=simIsDone(g);
   const tile=g.part_display||g.shared_part||g.kanji[0],D0=simDiff(g),D={};g.members.forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});
@@ -599,13 +604,26 @@ function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app
   const note=diffMark(g,D);
   app.innerHTML=`<div class="sgd">
    <div class="sgh"><span class="sgp ja">${esc(tile)}</span><div class="sgt">${lab}${g.part_meaning?`${lab?' ':''}<span class="mut">${lab?'· ':''}${esc(g.part_meaning)}</span>`:''}</div><button type="button" class="btn sm ghost sgdb${done?' on':''}" id="sgdone" aria-pressed="${done}">${done?'✓ Done':'Mark done'}</button></div>
-   <div class="sgcmp">${g.members.map(m=>{const inK=KBY[m.kanji],d=D[m.kanji],part=simDiffShort(d),k=`<span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${esc(m.kanji)}</span>`;
-     const body=`${k}<span class="sgmean">${esc(simMean(m))}</span>${rdHTML(m)?`<span class="sgrd">${rdHTML(m)}</span>`:''}${part?`<span class="sgby"><b class="ja dp">${esc(part)}</b></span>`:''}`;
-     return inK?`<a class="sgcell" href="#kanji/${encodeURIComponent(m.kanji)}">${body}</a>`:`<div class="sgcell">${body}</div>`}).join('')}</div>
-   <div class="sgwords">${g.members.map(m=>`<section class="sgwl" data-k="${esc(m.kanji)}"><h3 class="sgwlh ja">${esc(m.kanji)}</h3><ul>${simSamples(m,3).map(simWordHTML).join('')}</ul></section>`).join('')}</div>
+   <div class="sgcmp">${g.members.map(m=>{const d=D[m.kanji],part=simDiffShort(d),rd=rdHTMLRow(m);
+     return `<button type="button" class="sgcell" data-k="${esc(m.kanji)}" aria-pressed="false"><span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${esc(m.kanji)}</span><span class="sgmean">${esc(simMean(m))}</span>${rd?`<span class="sgrd">${rd}</span>`:''}${part?`<span class="sgby"><b class="ja dp">${esc(part)}</b></span>`:''}</button>`}).join('')}</div>
+   <div class="sgwords" hidden></div>
    <div class="sgmem">${g.part_expect?`<p class="sgx">${esc(g.part_expect)}</p>`:''}${note?`<details class="sgnote"><summary>Full note</summary><p class="sgdiff">${note}</p></details>`:''}${stories.map(m=>storyHTML(m.kanji)).join('')}</div>
   </div>`;
   app.querySelectorAll('.sgmem .mnemo').forEach((sec,i)=>{const m=stories[i],d=m&&D[m.kanji];if(!d)return;const cs=new Set((d.by.match(/[\u2E80-\u2FDF\u31C0-\u31EF\u3400-\u9FFF\uF900-\uFAFF]/gu)||[]).filter(c=>c!==m.kanji&&!(g.shared_part||'').includes(c)));sec.querySelectorAll('.mpc:not(.res)').forEach(t=>{const b=t.querySelector('b');if(b&&cs.has(b.textContent.trim()))t.classList.add('dpt')})});
+  const words=$('.sgwords');
+  const paintWords=k=>{
+    const m=g.members.find(x=>x.kanji===k);if(!m)return;
+    const pill=KBY[m.kanji]?`<a class="dkchip sgkd" href="#kanji/${encodeURIComponent(m.kanji)}">Kanji details</a>`:'';
+    words.innerHTML=`${pill?`<div class="sgwbar">${pill}</div>`:''}<ul>${simSamples(m,3).map(simWordHTML).join('')}</ul>`;
+    words.hidden=false;words.dataset.k=k};
+  const select=k=>{
+    const on=k&&words.dataset.k===k;
+    const next=on?'':k;
+    app.querySelectorAll('.sgcell').forEach(c=>{const sel=c.dataset.k===next;c.classList.toggle('on',sel);c.setAttribute('aria-pressed',sel)});
+    if(!next){words.hidden=true;words.innerHTML='';delete words.dataset.k;return}
+    paintWords(next)};
+  $('.sgcmp').onclick=e=>{const c=e.target.closest('.sgcell');if(c)select(c.dataset.k)};
+  words.onclick=e=>{if(e.target.closest('a'))return;const row=e.target.closest('.sgwi');if(row)row.classList.toggle('open')};
   $('#sgdone').onclick=()=>{simMark(g,!simIsDone(g));simDetail(id)}
 }
 const LEVELS=['all','N5','N4','N3','N2','N1','other'];
