@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v139';
+const APP_VERSION='v140';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -787,10 +787,14 @@ function deck(kind,focus){
   DKG=gradeNow;
   DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
     if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
+  const revealOrder=()=>isV?['r','m','e']:['on','kun','m','e'];
+  const revealNext=()=>{for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
   dc.addEventListener('click',e=>{
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);return}
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);return}
-    if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji])}});
+    if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}
+    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa'))return;
+    revealNext()});
   dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
   $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
   $('#dkx').onclick=goBack;$('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);
@@ -1723,9 +1727,11 @@ function swMove(x,y){if(!SW)return;const dx=x-SW.x,dy=y-SW.y;
   if(!SW.lock&&(Math.abs(dx)>10||Math.abs(dy)>10))SW.lock=Math.abs(dx)>Math.abs(dy)*SWAX?'x':Math.abs(dy)>Math.abs(dx)*SWVY?'y':'?';
   if(SW.sg)swDragFb(SW,dx,dy,performance.now());
   else if(SW.lock==='x'&&!reduced()&&SW.el){SW.el.style.transition='none';SW.el.style.transform=`translateX(${dx*.3}px)`}}
+let swClickT=0;function swSuppressClick(){swClickT=Date.now()}
+document.addEventListener('click',e=>{if(swClickT&&Date.now()-swClickT<700){swClickT=0;e.preventDefault();e.stopPropagation()}},true);
 function swEnd(x,y){if(!SW)return;const s=SW;SW=null;const dx=x-s.x,dy=y-s.y,dt=performance.now()-s.t;swClear(s);
-  if(s.sg){applySwipeGrade(swHit(s,dx,dy,dt));return}
-  if(s.lock!=='x'||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6||s.x<SWX)return;swipeGo(dx<0?'next':'prev')}
+  if(s.sg){const g=swHit(s,dx,dy,dt);if(g)swSuppressClick();applySwipeGrade(g);return}
+  if(s.lock!=='x'||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6||s.x<SWX)return;swSuppressClick();swipeGo(dx<0?'next':'prev')}
 document.addEventListener('touchstart',e=>{if(e.touches.length!==1){SW=null;return}swStart(e.touches[0].clientX,e.touches[0].clientY,e.target,true)},{passive:true});
 document.addEventListener('touchmove',e=>{if(!SW||!e.touches[0])return;const t=e.touches[0];swMove(t.clientX,t.clientY);
   if(SW&&SW.sg&&swFlickY(SW,t.clientX-SW.x,t.clientY-SW.y,performance.now()-SW.t))e.preventDefault()},{passive:false});
