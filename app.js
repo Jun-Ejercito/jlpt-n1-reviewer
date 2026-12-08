@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v142';
+const APP_VERSION='v143';
 const SECTIONS=['文字・語彙','文法','読解'];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
@@ -119,7 +119,7 @@ function progress(){
   ${paceHTML()}
   ${srsStatsHTML()}
   <button class="btn danger" id="reset">Reset all progress</button>`;
-  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
+  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','qLast','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
   wireBackup();
   if($('#pw'))$('#pw').onclick=()=>{const o=store.get('quizOpts',{});nav('quiz/play',()=>start(shuffle(Q.filter(q=>secOf(q)===weak.c)),{...o,cat:weak.c},false))};
 }
@@ -174,8 +174,9 @@ function roundPick(list,limit,key,ordered){const att=store.get('qAtt',{}),ex=not
   const units=[],gs=new Set();for(const q of list){const g=q.passage_group;let u;if(!g)u=[q];else{if(gs.has(g))continue;gs.add(g);u=Q.filter(x=>x.passage_group===g).sort((a,b)=>a.id-b.id)}if(!u.some(x=>ex.has(x.id)))units.push(u)}
   if(!units.length)return [];const order=a=>ordered?a.slice().sort((x,y)=>x[0].id-y[0].id):shuffle(a);
   if(!(limit>0))limit=1e9;let seen=new Set(R_.s);const pick=[];let c=0;
-  const pend=new Set(R_.p||[]),fr=order(units.filter(u=>u.some(x=>!seen.has(x.id))));for(const u of [...fr.filter(u=>u.some(x=>pend.has(x.id))),...fr.filter(u=>!u.some(x=>pend.has(x.id)))]){if(c>=limit)break;pick.push(u);c+=u.length}
-  const nU=pick.length;if(c<limit){R_.n++;R_.s=[];R_.p=pick.flat().map(q=>q.id);store.set('rounds',r);const rest=units.filter(u=>!pick.includes(u)).map(u=>({u,a:Math.min(...u.map(q=>att[q.id]||0)),x:Math.random()})).sort((p,q)=>p.a-q.a||p.x-q.x);
+  const pend=new Set(R_.p||[]),frU=units.filter(u=>u.some(x=>!seen.has(x.id))),fr=ordered?order(frU):qPriority(frU,u=>u.some(x=>pend.has(x.id))?-.5:0).map(o=>o.u);
+  for(const u of ordered?[...fr.filter(u=>u.some(x=>pend.has(x.id))),...fr.filter(u=>!u.some(x=>pend.has(x.id)))]:fr){if(c>=limit)break;pick.push(u);c+=u.length}
+  const nU=pick.length;if(c<limit){R_.n++;R_.s=[];R_.p=pick.flat().map(q=>q.id);store.set('rounds',r);const cx=qCtx(),rest=units.filter(u=>!pick.includes(u)).map(u=>{const tr=qUnitTier(u,cx);return {u,tr,a:Math.min(...u.map(q=>att[q.id]||0)),x:Math.random()}}).sort((p,q)=>(p.tr===4)-(q.tr===4)||p.tr-q.tr||p.a-q.a||p.x-q.x);
     for(const o of rest){if(c>=limit)break;pick.push(o.u);c+=o.u.length}}
   return (ordered?pick:[...shuffle(pick.slice(0,nU)),...shuffle(pick.slice(nU))]).flat()}
 function smartPick(list,limit,key){return roundPick(list,limit,key||rkeyOf(list))}
@@ -1228,6 +1229,7 @@ const BK_KEEP=new Set(['n1_theme','n1_ts','n1_furigana','n1_focus','n1_schema'])
 function bkApply(j,mode){const d=j.data;
   if(mode==='replace'){Object.keys(localStorage).filter(k=>k.startsWith('n1_')).forEach(k=>localStorage.removeItem(k));for(const k in d)if(k.startsWith('n1_'))localStorage.setItem(k,d[k]);return}
   for(const k in d){if(!k.startsWith('n1_'))continue;const cur=localStorage.getItem(k);if(cur==null){localStorage.setItem(k,d[k]);continue}if(BK_KEEP.has(k))continue;
+    if(k==='n1_qLast'){try{const a=JSON.parse(cur),b=JSON.parse(d[k]),o={...a};for(const i in b)if(!o[i]||(b[i][0]||0)>(o[i][0]||0))o[i]=b[i];localStorage.setItem(k,JSON.stringify(o))}catch(e){}continue}
     try{localStorage.setItem(k,JSON.stringify(bkMergeVal(JSON.parse(cur),JSON.parse(d[k]))))}catch(e){}}}
 function bkImportFile(f){if(!f)return;f.text().then(t=>{const r=bkParse(t);if(!r.ok){alert(r.err);return}bkConfirm(r)})}
 function bkConfirm(r){const old=document.querySelector('.bksheet');if(old)old.remove();const el=document.createElement('div');el.className='ssheet bksheet show';el.setAttribute('role','dialog');el.setAttribute('aria-label','Restore backup');
@@ -1314,7 +1316,24 @@ function mistakesView(){const m=mistDB(),f=store.get('mistF','');
   app.querySelectorAll('.mrm').forEach(b=>b.onclick=e=>{e.preventDefault();const id=b.dataset.id;mistRemove(id);mistakesView();toast('Removed from Mistakes','Undo',()=>{const m=mistDB();m[id]={n:1,l:0,s:0,t:Date.now(),d:dn()+1};store.set('mist',m);if(cur==='mistakes')mistakesView()})})}
 // ---- v84 recall cards: a wrong choice schedules a mini meaning card for that distractor on the 1/3/7-day schedule
 /* v111 weak-point drills: per-question [answered, correct] in n1_qRes (older history estimated from qAtt and the Mistakes count) */
-function qResAdd(q,ok){if((store.get('qAtt',{})[q.id]||0)<=1)dlog('nq');const r=store.get('qRes',{}),e=r[q.id]||qResOld(q.id);e[0]++;if(ok)e[1]++;r[q.id]=e;store.set('qRes',r)}
+function qResAdd(q,ok){if((store.get('qAtt',{})[q.id]||0)<=1)dlog('nq');const r=store.get('qRes',{}),e=r[q.id]||qResOld(q.id);e[0]++;if(ok)e[1]++;r[q.id]=e;store.set('qRes',r);
+  const L=store.get('qLast',{});L[q.id]=[Date.now(),ok?1:0];store.set('qLast',L)}
+/* v143 ONE shared question-priority rule (regular quizzes, Quick quiz, Sections, Road, Mock):
+   tier 0 due mistake · 1 never seen · 2 weak (<70%) and not resting · 3 everything else · 4 resting.
+   Resting = the LAST answer (any mode) was correct less than 14 days ago; resting units are used only after every other
+   candidate, oldest-rested first. n1_qLast = {id:[ms,ok]}, written by qResAdd (the single recorder for quiz, mock and road).
+   A passage group is ranked by its most urgent member (lowest tier); it rests only when every member rests. */
+const Q_REST_MS=14*864e5;
+function qLastAll(){const L=store.get('qLast',{}),m=store.get('mist',{}),o={};for(const id in m){const e=m[id];if(e&&e.t)o[id]=[e.t,e.l?1:0]}for(const id in L)o[id]=L[id];return o}
+function qCtx(){return {R_:qResAll(),m:mistDB(),L:qLastAll(),t:dn(),now:Date.now()}}
+function qIdTier(id,c){const mm=c.m[id];if(mm&&mm.d<=c.t)return 0;const l=c.L[id];if(l&&l[1]&&c.now-l[0]<Q_REST_MS)return 4;
+  const e=c.R_[id];if(!e||!e[0])return 1;return e[1]/e[0]<.7?2:3}
+function qUnitTier(u,c){return Math.min(...u.map(q=>qIdTier(q.id,c)))}
+function qPriority(units,bump){const c=qCtx();
+  return units.map(u=>{const tr=qUnitTier(u,c);return {u,tr,k:tr+(bump&&tr<4?bump(u):0),ts:tr===4?Math.max(...u.map(q=>(c.L[q.id]||[0])[0])):0,x:Math.random()}})
+    .sort((a,b)=>(a.tr===4)-(b.tr===4)||a.k-b.k||a.ts-b.ts||a.x-b.x)}
+function seenCount(){return Object.keys(qResAll()).filter(i=>QBY[i]).length}
+const seenLine=()=>`<p class="mut sm seenl" id="seenl">Seen ${seenCount()}/${Q.length}</p>`;
 function qResOld(id){const a=store.get('qAtt',{})[id]||0,m=(store.get('mist',{})[id]||{}).n||0;return [a,Math.max(0,a-m)]}
 function qResAll(){const r=store.get('qRes',{}),a=store.get('qAtt',{}),m=store.get('mist',{}),o={};for(const id in a){o[id]=r[id]?r[id].slice():[a[id],Math.max(0,a[id]-((m[id]||{}).n||0))]}for(const id in r)if(!o[id])o[id]=r[id].slice();return o}
 const DR_T={g:'Grammar',s:'Look-alike',c:'Category',x:'Section'};
@@ -1385,16 +1404,17 @@ const MOCK_T=[['漢字読み',6,q=>q.category.startsWith('kanji reading')],['文
 const MOCK_N=70,MSECS=['文字・語彙','文法','読解'];
 let M=(()=>{try{return JSON.parse(sessionStorage.getItem('n1_mock'))}catch(e){return null}})(),MT=0;
 const mSave=()=>sessionStorage.setItem('n1_mock',JSON.stringify(M));
-function mockPick(full){const att=store.get('qAtt',{}),out=[],used=new Set();
+function mockPick(full){const out=[],used=new Set();
   for(const[,n,f] of MOCK_T){const need=full?n:Math.max(1,Math.round(n/2)),gs=new Set(),units=[];
     for(const q of Q.filter(f)){if(used.has(q.id))continue;const g=q.passage_group;if(g){if(gs.has(g))continue;gs.add(g);units.push(Q.filter(x=>x.passage_group===g).sort((a,b)=>a.id-b.id))}else units.push([q])}
-    let c=0;for(const u of units.map(u=>({u,a:Math.min(...u.map(q=>att[q.id]||0)),r:Math.random()})).sort((a,b)=>a.a-b.a||a.r-b.r)){if(c>=need)break;u.u.forEach(q=>used.add(q.id));out.push(...u.u);c+=u.u.length}}
+    let c=0;for(const o of qPriority(units)){if(c>=need)break;o.u.forEach(q=>used.add(q.id));out.push(...o.u);c+=o.u.length}}
   return out}
 function mSteps(L){const st=[];for(let i=0;i<L.length;){const g=L[i].passage_group;let j=i+1;if(g)while(j<L.length&&L[j].passage_group===g)j++;st.push([i,j-i]);i=j}return st}
 const mFmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function mockView(){clearInterval(MT);const H=store.get('mocks',[]);
   app.innerHTML=`<div class="ph"><h1 class="pt">Mock exam 模試</h1></div>
   ${M&&!M.done?`<a class="btn primary big full" href="#mock/play">▶ Resume mock · ${mFmt((M.end-Date.now())/1000)} left</a>`:''}
+  ${seenLine()}
   <div class="card mkc"><p class="mut sm">言語知識（文字・語彙・文法）・読解 · N1 question-type proportions · no feedback until the end. 聴解 is not included.</p>
   <button class="mko" data-f="1"><b>Full mock</b><small>~${MOCK_N} questions · ${Math.round(110*MOCK_N/MOCK_N)} min</small></button>
   <button class="mko" data-f="0"><b>Mini mock</b><small>~${MOCK_T.reduce((a,[,n])=>a+Math.max(1,Math.round(n/2)),0)} questions · ~${Math.round(110*MOCK_T.reduce((a,[,n])=>a+Math.max(1,Math.round(n/2)),0)/MOCK_N)} min</small></button>
@@ -1457,11 +1477,10 @@ function roadPlan(){let start=store.get('roadStart','');if(!start){start=dayKey(
   const here=all.findIndex(s=>!s.cleared);
   return{all,curI,here:here<0?all.length:here,ex,start}}
 function rdLimit(L){return L.reduce((a,q)=>a+(secOf(q)==='読解'?PACE_T(q):RD_ITEM),0)}
-function rdPick(st){const R_=qResAll(),m=mistDB(),last=new Set(store.get('roadLast',[])),want={'文字・語彙':st.mix.v,'文法':st.mix.g,'読解':st.mix.r},out=[];
-  const pri=u=>{const ids=u.map(q=>q.id),seen=ids.some(i=>R_[i]),weak=ids.some(i=>m[i]||(R_[i]&&R_[i][1]/R_[i][0]<.7));return (last.has(ids[0])?4:0)+(!seen?0:weak?1:2)+Math.random()*1.5};
+function rdPick(st){const last=new Set(store.get('roadLast',[])),want={'文字・語彙':st.mix.v,'文法':st.mix.g,'読解':st.mix.r},out=[];
   for(const sec of SECTIONS){const need=want[sec];if(!need)continue;const gs=new Set(),units=[];
     for(const q of Q){if(secOf(q)!==sec)continue;const g=q.passage_group;if(g){if(gs.has(g))continue;gs.add(g);units.push(Q.filter(x=>x.passage_group===g).sort((a,b)=>a.id-b.id))}else units.push([q])}
-    let c=0;for(const u of units.map(u=>({u,p:pri(u)})).sort((a,b)=>a.p-b.p).map(x=>x.u)){if(c>=need)break;if(sec==='読解'&&c+u.length>need+1&&c>0)continue;out.push(...u);c+=u.length}}
+    let c=0;for(const u of qPriority(units,u=>last.has(u[0].id)?.9:0).map(o=>o.u)){if(c>=need)break;if(sec==='読解'&&c+u.length>need+1&&c>0)continue;out.push(...u);c+=u.length}}
   store.set('roadLast',out.map(q=>q.id));return out}
 let RS=(()=>{try{return JSON.parse(sessionStorage.getItem('n1_roadS'))}catch(e){return null}})(),RT=0;
 const rsSave=()=>sessionStorage.setItem('n1_roadS',JSON.stringify(RS));
@@ -1475,6 +1494,7 @@ function roadView(){clearInterval(RT);const P=roadPlan(),A=P.all,today=dayKey(),
   const hi=Math.min(P.here,A.length-1);
   app.innerHTML=`<div class="ph rdph"><h1 class="pt">合格への道 <small class="mut">Exam Road</small></h1><button class="aa" id="rdmu" aria-pressed="${!store.get('roadMute',false)}" aria-label="Chime ${store.get('roadMute',false)?'off':'on'}" title="Clear chime">${store.get('roadMute',false)?'🔇':'🔔'}</button></div>
   <div class="rdsum"><div><b>${Math.max(0,daysLeft())}</b><small>days left</small></div><div><b>${stars}<span class="mut">/${A.length*3}</span></b><small>stars</small></div><div><b>${nx?fmtD(nx.end):'—'}</b><small>${nx?'next checkpoint':'all cleared'}</small></div></div>
+  ${seenLine()}
   <p class="rdhere mut sm">${nx?`You are here · <b>${esc(nx.label)} ${esc(nx.name)}</b>${nx.start>today?' · opens '+fmtD(nx.start):''}`:'All stages cleared · 合格城 reached 🎉'}</p>
   <div class="rdmap"><svg viewBox="0 0 ${W} ${H}" class="rdsvg" aria-hidden="true"><path d="${d}" class="rdpath"/>
    ${A.map((s,i)=>`<circle cx="${X(i)}" cy="${Y(i)}" r="${s.final?17:13}" class="rdn${s.cleared?' clr':''}${i===P.here?' cur':''}${!s.open?' lock':''}"/>${s.cleared?`<text x="${X(i)}" y="${Y(i)+5}" text-anchor="middle" class="rdnt">✓</text>`:s.final?`<text x="${X(i)}" y="${Y(i)+5}" text-anchor="middle" class="rdnt ja">城</text>`:''}`).join('')}
@@ -1695,7 +1715,7 @@ function offlineRow(root){const box=root.querySelector('#aud');if(!box)return;
   paint()}
 
 window.addEventListener('hashchange',route);
-window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples,keyInfo:simKeyInfo,sound:simSoundLine,keyHTML:simKeyHTML}};
+window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={qp:{tier:(ids)=>{const c=qCtx();return Math.min(...ids.map(i=>qIdTier(i,c)))},prio:(ids)=>qPriority(ids.map(i=>[QBY[i]])).map(o=>o.u[0].id),seen:seenCount,mock:mockPick,round:roundPick},road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples,keyInfo:simKeyInfo,sound:simSoundLine,keyHTML:simKeyHTML}};
 // ---- v129 swipe: Study grade cards ← Good, → Hard, ↑↓ Again (quick flick). Quiz play keeps ← next, → previous. Ignores left-edge (system back), slow vertical scrolls, h-scrollable areas, inputs.
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};

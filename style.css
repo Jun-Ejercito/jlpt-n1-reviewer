@@ -1398,3 +1398,6 @@ html[data-r=vocab] #app,html[data-r=kanjicards] #app{flex:1;display:flex;flex-di
   .gtile .gtp{font-size:1.25em}
   .gtile .gten{font-size:.68em;line-height:1.3}
 }
+
+/* v143 Seen N/total line (Road, Mock) */
+.seenl{margin:2px 2px 8px;font-variant-numeric:tabular-nums}
