@@ -1424,3 +1424,67 @@ a.seccard{text-decoration:none}
 #app>#qmori{margin:14px 0 4px}
 #app>#qmori .secgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:340px){#app>#qmori .secgrid{gap:6px}}
+
+/* v147 モリタン Quick Quiz */
+.mtrow{display:flex;gap:6px;align-items:stretch}.mtrow .mtday{flex:1;min-width:0}
+.mtq{display:grid;place-items:center;flex:none;padding:0 13px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--accent-soft);color:var(--accent);font-size:.82em;font-weight:600;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.mtq:active{transform:scale(.97)}
+.dkq{font-size:.78em;font-weight:600;line-height:1;padding:7px 12px;margin-right:4px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--accent-soft);color:var(--accent);text-decoration:none}
+html[data-r=mq] header{display:none}
+html[data-r=mq] main{padding-top:8px}
+.mq{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.mq .dkbar{margin:0;padding-bottom:0}.mq .mqsp{width:36px}.mq .dkpg{margin:0}
+.mqopts{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mqg{display:inline-flex;gap:4px}.mqg .dkchip{padding:4px 11px;font-size:.78em}
+.mq .dkchip.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.mqc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;padding:14px 12px 10px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.mqc .mqfu{position:absolute;top:8px;right:8px}
+.mqc .dkw{font-size:max(1.8rem,min(3.1rem,calc(70vw / var(--n,3))));padding:0 6px}
+.mqs{margin:0;padding:12px 30px 4px 4px;font-size:1.2em;line-height:2;text-align:left;align-self:stretch}
+.mqb{display:inline-block;min-width:3.2em;text-align:center;border-bottom:2px solid var(--accent);color:var(--accent);margin:0 2px;line-height:1.2}
+mark.mqfill{background:none;color:var(--ok);font-weight:700;border-bottom:2px solid var(--ok)}
+.mq:not(.fu) .mqc rt,.mq:not(.fu) .mqchs rt{display:none}
+.mq.fu .mqc rt,.mq.fu .mqchs rt{display:revert;visibility:visible}
+.mq .choices{margin:0;gap:8px}.mq .choice{min-height:52px;padding:8px 12px;font-size:1em;line-height:1.45}
+.mq .choice .cv{flex:1;min-width:0}.mq .choice .cv.ja{font-size:1.2em}
+.mq .choice:disabled{opacity:1}.mq .choice:disabled:not(.ok):not(.bad){opacity:.5}
+.mqa{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow);animation:rise .3s ease}
+.mqah{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mqaw{font-size:1.4em;font-family:var(--serif)}.mqar{color:var(--mut);font-size:.95em}.mqah .say{margin-left:auto;width:34px;height:34px}
+.mqam{margin:0;font-weight:500}
+.mqa .sxs{box-shadow:none;background:var(--bg)}
+.mq .nextbar{margin-top:2px}
+.mqsum{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding-top:6px}
+.mqscore{text-align:center;font-size:1.3em;color:var(--mut)}.mqscore b{font-size:2.4em;color:var(--ink)}
+.mqsb{display:block;height:8px;border-radius:4px;background:var(--bad-soft);overflow:hidden}.mqsb .k{display:block;height:100%;background:var(--ok)}
+.mqmiss{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.mqmiss li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.mqmiss .ja{font-weight:600;color:var(--bad);flex:none}.mqmiss small{color:var(--mut);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mqacts{display:flex;flex-direction:column;gap:8px}.mqacts .btn.full{margin-top:0}
+.mqempty{text-align:center;color:var(--mut);margin:24px 0}
+
+.mtrow{align-items:center}.mtq{height:34px;align-self:center}
+.mq .mqhd{position:sticky;top:0;z-index:15;background:var(--bg);margin:0 -4px;padding:calc(2px + env(safe-area-inset-top)) 4px 6px}
+.mq .mqhd .dkbar{position:static;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;margin:0}
+.mq .mqn{min-width:48px;text-align:right;font-size:.82em;color:var(--mut);font-variant-numeric:tabular-nums}
+.mq .mqhd .dkpb{margin:2px 0 0;height:5px}
+.mq .dkib:first-child{margin-left:-6px}
+.mqc{min-height:112px;padding:12px 12px 8px}
+.mq .choice{min-height:48px;padding:7px 12px}.mq .choices{gap:7px}
+.mq{gap:9px}
+.mq .mqhd{background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+
+.mtstrip{display:flex;gap:6px;margin:0 0 8px}
+.mtcont{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;height:42px;border-radius:var(--r);background:var(--accent);color:#fff;text-decoration:none;font-size:.88em;-webkit-tap-highlight-color:transparent}
+[data-theme=dark] .mtcont{color:#0b1424}
+.mtcont span{opacity:.85;font-weight:500}.mtcont b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.mtrnd{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:42px;padding:0 14px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--accent-soft);color:var(--accent);text-decoration:none;font-size:.85em;font-weight:600}
+.mtrnd svg{width:17px;height:17px}.mtstrip:not(:has(.mtcont)) .mtrnd{flex:1}
+.dkib.dkrnd[aria-pressed=true] svg path{fill:none}
+
+.mtov{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 8px;margin:0 0 8px;font-size:.88em;color:var(--mut)}
+.mtov b{font-size:1.15em;color:var(--ink);font-variant-numeric:tabular-nums}.mtov .mtovl{font-variant-numeric:tabular-nums}
+.mtov .mtbar{grid-column:1/-1;display:flex;width:100%;height:6px}
+.mtcu{display:flex;flex-direction:column;align-items:center;gap:8px;margin:auto;padding:24px 16px;text-align:center}
+.mtcu b{font-size:1.25em}.mtcu span{color:var(--mut)}.mtcu .btn{margin-top:8px}
+.dkbar:has(.dkq) .dkt{position:static;transform:none;flex:1;min-width:0;margin:0 4px;text-align:left;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
+.dkbar:has(.dkq) .dki{flex:none;align-items:center}

@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v146';
+const APP_VERSION='v147';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -123,7 +123,7 @@ function progress(){
   ${paceHTML()}
   ${srsStatsHTML()}
   <button class="btn danger" id="reset">Reset all progress</button>`;
-  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','qLast','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
+  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','qLast','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew','moriPos'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
   wireBackup();
   if($('#pw'))$('#pw').onclick=()=>{const o=store.get('quizOpts',{});nav('quiz/play',()=>start(shuffle(Q.filter(q=>secOf(q)===weak.c)),{...o,cat:weak.c},false))};
 }
@@ -715,6 +715,7 @@ const DKI={
  s:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
  e:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14 8l3 3"/></svg>',
  b:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>',
+ sh:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h4v4M4 20 20 4M20 16v4h-4M4 4l5 5M15 15l5 5"/></svg>',
  eye:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'};
 let DKG=null,DKK=null;
 // sample sentence for a word: the linked workbook question's sentence when it contains the word (it has real audio), else the word's own example (read aloud by the device voice)
@@ -740,16 +741,19 @@ function dkNote(key,done){const cur0=store.get('srsNote',{})[key]||'';
     if(b.dataset.a!=='c'){const n=store.get('srsNote',{}),t=b.dataset.a==='s'?el.querySelector('textarea').value.trim():'';if(t)n[key]=t;else delete n[key];store.set('srsNote',n)}
     close();done()})}
 function deck(kind,focus,mt){
-  const isV=kind==='vocab',src=mt?mt.list:isV?V:K,okey=mt?'mt'+mt.d:kind,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===okey?DECKS[dkk]:null;
-  if(ent){const o=ent.o.map(i=>src[i]).filter(Boolean);if(o.length===src.length)ORDER[okey]=o}
-  if(!ORDER[okey])ORDER[okey]=mt?src.slice():shuffle(src);let data=ORDER[okey];const savedIdx=ent?ent.idx:VS[cur]&&VS[cur].idx;
-  const pos=new Map(src.map((x,i)=>[x,i])),saveOrd=()=>{DECKS[dkk]={kind:okey,o:data.map(x=>pos.get(x)),idx:(DECKS[dkk]||{}).idx||0,bm:(DECKS[dkk]||{}).bm};const ks=Object.keys(DECKS);if(ks.length>30)delete DECKS[ks[0]]};
-  let filt=data,idx=0,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
-  if(!ent||ent.o.length!==src.length)saveOrd();
-  const keyOf=x=>isV?'w'+x.id:'k'+x.kanji,rv={r:0,m:0,on:0,kun:0,e:0,fu:0};
+  const isV=kind==='vocab',src=mt?mt.list:isV?V:K,okey=mt?(mt.d?'mt'+mt.d:'mtR'):kind,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===okey?DECKS[dkk]:null;
+  const kOf=x=>isV?'w'+x.id:'k'+x.kanji,poolNow=()=>{const db=srsDB(),st=store.get('vocabStatus',{});return src.filter(x=>!srsRested(db,st,kOf(x),isV?x.id:null))};
+  let caught=false,rev=false;
+  if(ent){const o=ent.o.map(i=>src[i]).filter(Boolean);if(mt||o.length===src.length)ORDER[okey]=o;if(mt){caught=!!ent.caught;rev=!!ent.rev}}
+  else if(mt){const a=poolNow();ORDER[okey]=mt.d?a:shuffle(a);caught=!a.length}
+  if(!ORDER[okey])ORDER[okey]=dkOrder(src,isV);let data=ORDER[okey];const mtBm=mt&&mt.d&&!ent?moriPos(mt.d):null,savedIdx=ent?ent.idx:mtBm?null:VS[cur]&&VS[cur].idx;
+  const pos=new Map(src.map((x,i)=>[x,i])),saveOrd=()=>{DECKS[dkk]={kind:okey,o:data.map(x=>pos.get(x)),idx:(DECKS[dkk]||{}).idx||0,bm:(DECKS[dkk]||{}).bm,rnd:!!rnd,caught:!!caught,rev:!!rev};const ks=Object.keys(DECKS);if(ks.length>30)delete DECKS[ks[0]]};
+  let filt=data,idx=0,rnd=!!(mt&&mt.d&&ent&&ent.rnd),mtLive=false,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
+  if(!ent||(!mt&&ent.o.length!==src.length))saveOrd();
+  const keyOf=kOf,rv={r:0,m:0,on:0,kun:0,e:0,fu:0};
   app.innerHTML=`<div class="dk" id="dk">
-   <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">${mt?'モリタン DAY '+mt.d:'N1 '+(isV?'WORD':'KANJI')}</b>
-    <span class="dki"><button type="button" class="dkib" id="dks" aria-label="Search and filters" aria-expanded="false">${DKI.s}</button><button type="button" class="dkib" id="dke" aria-label="My note">${DKI.e}</button><button type="button" class="dkib" id="dkb" aria-label="Save card" aria-pressed="false">${DKI.b}</button></span></div>
+   <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">${mt?(mt.d?'モリタン DAY '+mt.d:'モリタン RANDOM'):'N1 '+(isV?'WORD':'KANJI')}</b>
+    <span class="dki">${mt&&mt.d?`<a class="dkq" href="#mq/${mt.d}">Quiz</a><button type="button" class="dkib dkrnd${rnd?' act':''}" id="dkrnd" aria-pressed="${rnd}" aria-label="${rnd?'Random order · tap for book order':'Book order · tap for random'}">${DKI.sh}</button>`:''}<button type="button" class="dkib" id="dks" aria-label="Search and filters" aria-expanded="false">${DKI.s}</button><button type="button" class="dkib" id="dke" aria-label="My note">${DKI.e}</button><button type="button" class="dkib" id="dkb" aria-label="Save card" aria-pressed="false">${DKI.b}</button></span></div>
    <div class="dkpg"><button type="button" class="dknb" id="pv" aria-label="Previous">‹</button><div class="dkpb"><i id="dkbar"></i></div><span class="pos" id="cnt" aria-live="polite"></span><button type="button" class="dknb" id="nx" aria-label="Next">›</button></div>
    <div class="dktools" id="dkt" hidden>
     <div class="search"><input type="search" id="s" placeholder="Search ${isV?'words':'kanji'}…" aria-label="Search ${isV?'word, reading, romaji, meaning':'kanji, reading, meaning'}"></div>
@@ -781,11 +785,12 @@ function deck(kind,focus,mt){
     if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
     VS[vsKey]=Object.assign(VS[vsKey]||{},{idx});if(DECKS[dkk])DECKS[dkk].idx=idx;
     const x=filt[idx],n=filt.length,tools=$('#dkt');
+    if(mtLive&&mt&&mt.d&&!rnd&&!rev&&!caught&&x&&filt.length===data.length)moriSave(mt.d,pos.get(x),x.id);
     $('#cnt').textContent=n?`${idx+1} / ${n}`:'0';$('#dkbar').style.width=n?`${(idx+1)*100/n}%`:'0';
     $('#cpg').innerHTML=cardProg(filt,isV,!isV&&store.get('kanjiLevel','all'));
     $('#dks').classList.toggle('act',!!($('#s').value.trim()||onlyUnknown||bmOnly||(!isV&&store.get('kanjiLevel','all')!=='all')));
     dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
-    if(!x){dc.innerHTML='<p class="dkempty mut">No cards</p>';$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
+    if(!x){dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
     const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0}
     dc.innerHTML=cardHTML(x);
     const st=srsDB()[key],bm=!!store.get('bm',{})[key],note=!!store.get('srsNote',{})[key];
@@ -818,29 +823,129 @@ function deck(kind,focus,mt){
   $('#dks').onclick=()=>{const t=$('#dkt');t.hidden=!t.hidden;$('#dks').setAttribute('aria-expanded',!t.hidden)};
   $('#dke').onclick=()=>{const x=filt[idx];if(x)dkNote(keyOf(x),render)};
   $('#dkb').onclick=()=>{const x=filt[idx];if(!x)return;const bm=store.get('bm',{}),k=keyOf(x);if(bm[k])delete bm[k];else bm[k]=1;store.set('bm',bm);if(bmOnly&&!bm[k])apply();else render()};
+  const reviewAnyway=()=>{const db=srsDB();caught=false;rev=true;rnd=false;data=ORDER[okey]=src.slice().sort((p,q)=>srsLs(db,kOf(p))-srsLs(db,kOf(q)));saveOrd();idx=0;openAll=false;syncRnd();apply()};
+  const syncRnd=()=>{const b=$('#dkrnd');if(!b)return;b.setAttribute('aria-pressed',rnd);b.classList.toggle('act',rnd);b.setAttribute('aria-label',rnd?'Random order · tap for book order':'Book order · tap for random')};
+  if($('#dkrnd'))$('#dkrnd').onclick=()=>{rnd=!rnd;rev=false;const a=poolNow();if(rnd){data=ORDER[okey]=shuffle(a.length?a:src);idx=0;caught=false}else{data=ORDER[okey]=a;caught=!a.length;const b=moriPos(mt.d);let j=b?data.findIndex(x=>x.id===b.id):-1;if(j<0&&b)j=data.findIndex(x=>pos.get(x)>b.i);idx=j>=0?j:0}saveOrd();DECKS[dkk].bm=bmOnly;openAll=false;syncRnd();apply()};
   $('#bmf').onclick=()=>{bmOnly=!bmOnly;if(DECKS[dkk])DECKS[dkk].bm=bmOnly;$('#bmf').classList.toggle('on',bmOnly);$('#bmf').setAttribute('aria-pressed',bmOnly);idx=0;openAll=false;apply()};
-  $('#sh').onclick=()=>{data=ORDER[okey]=shuffle(src);saveOrd();DECKS[dkk].bm=bmOnly;idx=0;openAll=false;apply()};$('#s').oninput=()=>{idx=0;openAll=false;apply()};
+  $('#sh').onclick=()=>{if(mt&&mt.d){rnd=true;rev=false;syncRnd()}if(mt){const a=poolNow();data=ORDER[okey]=shuffle(a.length?a:src);caught=false}else data=ORDER[okey]=dkOrder(src,isV);saveOrd();DECKS[dkk].bm=bmOnly;idx=0;openAll=false;apply()};$('#s').oninput=()=>{idx=0;openAll=false;apply()};
   if(isV){$('#ou').onclick=()=>{onlyUnknown=!onlyUnknown;const b=$('#ou');b.classList.toggle('on',onlyUnknown);b.setAttribute('aria-pressed',onlyUnknown);store.set('wordsFilter',onlyUnknown);idx=0;openAll=false;apply()}}
   else{$('#lvb').querySelectorAll('.lvf').forEach(b=>b.onclick=()=>{store.set('kanjiLevel',b.dataset.l);$('#lvb').querySelectorAll('.lvf').forEach(x=>x.classList.toggle('on',x===b));idx=0;openAll=false;apply()});
     $('#tg').onclick=()=>{store.set('kanjiMode','grid');location.hash='kanji'};wireSeg()}
   if(VS[cur]&&VS[cur].q)$('#s').value=VS[cur].q;
   apply();
   if(VS[cur]&&VS[cur].q||onlyUnknown||bmOnly){$('#dkt').hidden=false;$('#dks').setAttribute('aria-expanded','true')}
-  if(!focus&&savedIdx!=null){idx=Math.min(savedIdx,Math.max(0,filt.length-1));render()}
+  if(!focus&&mtBm&&filt.length){let j=filt.findIndex(x=>x.id===mtBm.id);if(j<0)j=filt.findIndex(x=>pos.get(x)>mtBm.i);idx=j>=0?j:0;render()}
+  else if(!focus&&savedIdx!=null){idx=Math.min(savedIdx,Math.max(0,filt.length-1));render()}
   if(focus){const i=filt.findIndex(x=>(isV?x.word:x.kanji)===focus);const j=i>=0?i:data.findIndex(x=>(isV?x.word:x.kanji)===focus);if(i<0&&j>=0){filt=data;$('#s').value=''}if(j>=0||i>=0){idx=i>=0?i:j;openAll=true;rvKey='';render()}}
+  mtLive=true;
 }
 /* ---------- v146 モリタン (日本語の森 vocabulary book, Days 1–41) ----------
    Each day's words point at VOCAB ids, so a モリタン card is the same card (same 'w'+id SRS / Know state) as in Words and Study. */
 const MTD=window.MORITAN||[];
 function mtList(d){const x=MTD[d-1];return x?x.it.map(([id])=>VBY[id]).filter(Boolean):[]}
 function mtOpt(d){const x=MTD[d-1],form={};x.it.forEach(([id,f])=>{if(f)form[id]=f});return {d,list:mtList(d),form}}
+// v147: a card is RESTED (kept out of rotation) once graded Good/Easy/right: it has a future due date, or is marked Know with no SRS entry. 'ls' = last-seen time, used to put the oldest-seen first when everything is rested.
+const srsRested=(db,st,key,id)=>{const e=db[key];return e?(e.iv>=1&&e.d>dn()):(id!=null&&st[id]==='know')};
+const srsLs=(db,key)=>(db[key]&&db[key].ls)||0;
+function dkOrder(src,isV){const db=srsDB(),st=store.get('vocabStatus',{}),a=[],b=[];for(const x of src)(srsRested(db,st,isV?'w'+x.id:'k'+x.kanji,isV?x.id:null)?b:a).push(x);
+  b.sort((p,q)=>srsLs(db,isV?'w'+p.id:'k'+p.kanji)-srsLs(db,isV?'w'+q.id:'k'+q.kanji));return [...shuffle(a),...b]}
+const mtActive=d=>{const db=srsDB(),st=store.get('vocabStatus',{});return mtList(d).filter(x=>!srsRested(db,st,'w'+x.id,x.id))};
+const moriPos=d=>{const o=store.get('moriPos',{});return (o.days&&o.days[d])||null};
+function moriSave(d,i,id){const o=store.get('moriPos',{});o.days=o.days||{};o.days[d]={i,id};o.last=d;o.t=Date.now();store.set('moriPos',o)}
+let MTA=null;function mtAllOpt(){if(!MTA){const seen=new Set(),list=[],form={};MTD.forEach(x=>x.it.forEach(([id,f])=>{if(f&&!form[id])form[id]=f;if(!seen.has(id)){seen.add(id);const v=VBY[id];if(v)list.push(v)}}));MTA={d:0,list,form}}return MTA}
 function mtKnown(list){const db=srsDB(),st=store.get('vocabStatus',{});let kn=0,le=0;for(const x of list){const e=db['w'+x.id];if(e){if(e.iv>=7)kn++;else le++}else if(st[x.id]==='know')kn++;else if(st[x.id]==='dont')le++}return {kn,le}}
 function mtCard(){if(!MTD.length)return '';const n=MTD.reduce((a,x)=>a+x.it.length,0),ids=new Set();MTD.forEach(x=>x.it.forEach(([id])=>ids.add(id)));const k=mtKnown([...ids].map(i=>VBY[i]).filter(Boolean)).kn;
   return `<div class="secwrap"><a class="seccard compact s3 mtcard" href="#mori"><span class="sg">モ</span><span class="stx"><b>モリタン</b><small>Day 1–41</small></span><span class="smeta"><span>${n}</span>${k?`<span>${pct(k,ids.size)}%</span>`:''}</span></a></div>`}
 function moriDays(){
-  app.innerHTML=`<h1 class="pt">モリタン <small>Day 1–41</small></h1><div class="mtdays">${MTD.map(x=>{const L=mtList(x.d),p=mtKnown(L),n=L.length;
-    return `<a class="mtday" href="#mori/${x.d}"><span class="mtn">${x.d}</span><span class="mtx"><b>Day ${x.d}</b><small class="ja">${esc(x.c)}</small></span><span class="mtm"><span class="mtc">${p.kn}/${x.it.length}</span><i class="mtbar"><i class="k" style="width:${n?p.kn*100/n:0}%"></i><i class="l" style="width:${n?p.le*100/n:0}%"></i></i></span></a>`}).join('')}</div>`}
-document.addEventListener('keydown',e=>{if(DKK&&/^(vocab|kanjicards|mori\/\d+)(\/|$)/.test(cur||'')&&$('#dc'))DKK(e)});
+  const bp=store.get('moriPos',{}),cd=bp.last&&bp.days&&bp.days[bp.last],cx=cd&&cd.i>0&&MTD[bp.last-1]&&mtActive(bp.last).length?bp.last:0,T=MTD.reduce((a,x)=>{const p=mtKnown(mtList(x.d));a.kn+=p.kn;a.le+=p.le;a.n+=x.it.length;return a},{kn:0,le:0,n:0}),f=n=>n.toLocaleString('en-US');
+  app.innerHTML=`<h1 class="pt">モリタン <small>Day 1–41</small></h1><div class="mtov" id="mtov"><span class="mtovk"><b>Known ${f(T.kn)}</b> / ${f(T.n)}</span><span class="mtovl">Learning ${f(T.le)}</span><i class="mtbar"><i class="k" style="width:${T.n?T.kn*100/T.n:0}%"></i><i class="l" style="width:${T.n?T.le*100/T.n:0}%"></i></i></div><div class="mtstrip">${cx?`<a class="mtcont" href="#mori/${cx}"><span>Continue</span> <b>Day ${cx} · ${cd.i+1} / ${mtList(cx).length}</b></a>`:''}<a class="mtrnd" href="#mori/r" aria-label="Random cards from all Days">${DKI.sh}<span>Random</span></a></div><div class="mtdays">${MTD.map(x=>{const L=mtList(x.d),p=mtKnown(L),n=L.length;
+    return `<div class="mtrow"><a class="mtday" href="#mori/${x.d}"><span class="mtn">${x.d}</span><span class="mtx"><b>Day ${x.d}</b><small class="ja">${esc(x.c)}</small></span><span class="mtm"><span class="mtc">${p.kn}/${x.it.length}</span><i class="mtbar"><i class="k" style="width:${n?p.kn*100/n:0}%"></i><i class="l" style="width:${n?p.le*100/n:0}%"></i></i></span></a><a class="mtq" href="#mq/${x.d}" aria-label="Quiz Day ${x.d}">Quiz</a></div>`}).join('')}</div>`}
+
+/* ---------- v147 モリタン Quick Quiz ----------
+   #mq/<day>: 4-choice quiz on one Day's words. Meaning = word → English meaning; Sentence = example sentence with the word blanked → Japanese word.
+   Order: weak/due (shared Words SRS) → unseen → rest, shuffled inside each bucket. Answers write the same 'w'+id SRS key the flashcards use. */
+let MQ=null;const MQC=new Map();
+const mqPos=p=>{p=String(p||'').toLowerCase();return /verb/.test(p)?'v':/i-adj/.test(p)?'i':/na-adj/.test(p)?'na':/noun/.test(p)?'n':/adverb/.test(p)?'adv':'o'};
+const mqGloss=v=>{const g=String(v.meaning_en||'').toLowerCase().replace(/\([^)]*\)/g,'').split(/[;,]/).map(s=>s.trim().replace(/^(to|a|an|the) /,'')).filter(Boolean);return g.length?g:[String(v.meaning_en||'').toLowerCase()]};
+function mqForms(v){const o=[],p=mqPos(v.part_of_speech);String(v.word).split(/[\/／]/).forEach(w=>{w=w.trim();if(!w)return;o.push(w);
+  if((p==='v'||p==='i')&&w.length>1&&/[るうくぐすつぬぶむい]$/.test(w))o.push(w.slice(0,-1));if(/する$/.test(w)&&w.length>3)o.push(w.slice(0,-2))});
+  return [...new Set(o)].sort((a,b)=>b.length-a.length)}
+function mqCloze(v){if(MQC.has(v.id))return MQC.get(v.id);let r=null;const s=dkSample(v);
+  if(s&&s.text)for(const f of mqForms(v)){const i=s.text.indexOf(f);if(i>=0){r={pre:s.text.slice(0,i),m:f,post:s.text.slice(i+f.length),s};break}}
+  MQC.set(v.id,r);return r}
+const mqForm=(d,v)=>{const x=MTD[d-1],h=x&&x.it.find(a=>a[0]===v.id);return (h&&h[1])||v.word};
+function mqOrder(d,mode,used){const db=srsDB(),st=store.get('vocabStatus',{}),wk=[],nw=[],rs=[];
+  for(const v of mtList(d)){if(used.has(v.id)||!v.meaning_en||(mode==='sent'&&!mqCloze(v)))continue;const k='w'+v.id;
+    if(srsRested(db,st,k,v.id))rs.push(v);else if(db[k]||st[v.id]==='dont')wk.push(v);else nw.push(v)}
+  // rested (Good/Easy/right, not due) words only fill a round when too few weak/unseen words remain — oldest-seen first
+  rs.sort((p,q)=>srsLs(db,'w'+p.id)-srsLs(db,'w'+q.id));return [...shuffle(wk),...shuffle(nw),...rs]}
+function mqChoices(d,v,mode){const sent=mode==='sent',p=mqPos(v.part_of_speech),day=mtList(d).filter(x=>x.id!==v.id),near=[];
+  for(const k of [1,-1,2,-2,3,-3])if(MTD[d-1+k])near.push(...mtList(d+k));
+  const pools=[day.filter(x=>mqPos(x.part_of_speech)===p),day.filter(x=>mqPos(x.part_of_speech)!==p),near.filter(x=>mqPos(x.part_of_speech)===p),near.filter(x=>mqPos(x.part_of_speech)!==p)];
+  const words=new Set(mqForms(v)),glo=new Set(mqGloss(v)),rds=new Set([v.reading]),txt=sent?mqCloze(v).s.text:'',out=[];
+  for(const pool of pools){for(const x of shuffle(pool)){if(out.length>=3)break;if(!x.meaning_en)continue;
+    const fs=mqForms(x),gs=mqGloss(x);
+    if(fs.some(f=>words.has(f))||rds.has(x.reading)||gs.some(g=>glo.has(g)))continue;
+    if(sent&&fs.some(f=>txt.includes(f)))continue;
+    out.push(x);fs.forEach(f=>words.add(f));gs.forEach(g=>glo.add(g));rds.add(x.reading)}}
+  return shuffle([v,...out]).map(x=>x.id)}
+function mqGrade(v,ok){const key='w'+v.id,e=srsDB()[key],st=store.get('vocabStatus',{});
+  if(ok){if(e&&e.d>dn()&&e.iv>=1){const db=srsDB();db[key].ls=Date.now();store.set('srs',db);return}cardGrade(key,e?3:2);if(e){st[v.id]='know';store.set('vocabStatus',st)}}
+  else{cardGrade(key,1);st[v.id]='dont';store.set('vocabStatus',st)}}
+function mqBegin(ids){const M=MQ;let list;
+  if(ids)list=ids.map(i=>VBY[i]).filter(Boolean);else{list=mqOrder(M.d,M.mode,M.used);if(M.size)list=list.slice(0,M.size)}
+  M.q=list.map(v=>v.id);M.i=0;M.res={};M.pick={};M.ch={};M.fin=!M.q.length;M.q.forEach(i=>M.used.add(i))}
+function mtQuiz(d){
+  const sz=store.get('mqSize',10);
+  if(!MQ||MQ.k!==NAV.k||MQ.d!==d){MQ={k:NAV.k,d,mode:store.get('mqMode','mean')==='sent'?'sent':'mean',size:[10,20,0].includes(sz)?sz:10,used:new Set(),fu:false};mqBegin()}
+  mqPaint(false)}
+function mqPaint(keep){const M=MQ,y=window.scrollY,d=M.d,tot=M.q.length,id=M.q[M.i],v=VBY[id];
+  const seg=(k,arr,cur)=>`<span class="mqg" role="group">${arr.map(([val,l])=>`<button type="button" class="dkchip${String(cur)===String(val)?' on':''}" data-${k}="${val}" aria-pressed="${String(cur)===String(val)}">${l}</button>`).join('')}</span>`;
+  const top=`<div class="mqhd"><div class="dkbar"><button type="button" class="dkib" id="mqx" aria-label="Close">${DKI.x}</button><b class="dkt">モリタン DAY ${d}</b><span class="mqn" aria-live="polite">${M.fin?tot:Math.min(M.i+1,tot)} / ${tot}</span></div><div class="dkpb"><i style="width:${tot?(M.fin?100:M.i*100/tot):0}%"></i></div></div>
+   <div class="mqopts">${seg('m',[['mean','Meaning'],['sent','Sentence']],M.mode)}${seg('n',[[10,'10'],[20,'20'],[0,'All']],M.size)}</div>`;
+  let body='';
+  if(M.fin){const ok=M.q.filter(i=>M.res[i]).length,miss=M.q.filter(i=>M.res[i]===false),left=mqOrder(d,M.mode,M.used).length;
+    body=tot?`<div class="mqsum"><div class="mqscore"><b>${ok}</b> / ${tot}</div><i class="mqsb"><i class="k" style="width:${ok*100/tot}%"></i></i>
+      ${miss.length?`<ul class="mqmiss">${miss.map(i=>{const x=VBY[i];return `<li><span class="ja">${esc(mqForm(d,x))}</span><small>${esc(x.meaning_en)}</small></li>`}).join('')}</ul>`:''}
+      <div class="mqacts">${left?`<button type="button" class="btn primary big full" id="mqmore">Next ${M.size?Math.min(M.size,left):left}</button>`:`<button type="button" class="btn primary big full" id="mqagain">Quiz again</button>`}
+      ${miss.length?`<button type="button" class="btn big full" id="mqretry">Retry misses · ${miss.length}</button>`:''}
+      <button type="button" class="btn ghost big full" id="mqdays">Back to Days</button></div></div>`
+      :`<p class="mqempty">No ${M.mode==='sent'?'sentence ':''}questions in this Day</p><div class="mqacts"><button type="button" class="btn ghost big full" id="mqdays">Back to Days</button></div>`}
+  else{const pk=M.pick[id],ans=pk!=null,ids=M.ch[id]||(M.ch[id]=mqChoices(d,v,M.mode)),sent=M.mode==='sent',cz=sent?mqCloze(v):null,form=mqForm(d,v);
+    const fu=`<button type="button" class="sxfu mqfu${M.fu?' on':''}" id="mqfu" aria-pressed="${M.fu}" aria-label="Furigana">あ</button>`;
+    const q=sent?`<p class="mqs ja">${furiText(cz.pre)}${ans?`<mark class="hl mqfill">${esc(cz.m)}</mark>`:`<span class="mqb">（　　）</span>`}${furiText(cz.post)}</p>`
+      :`<div class="dkw ja" style="--n:${[...form].length}">${hasKanji(form)?(form===v.word?F(v,'word'):furiText(form)):esc(form)}</div><div class="dkspk"><button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(v.word)?v.reading:v.word)}" aria-label="Listen">${SPK_ICON}</button></div>`;
+    const chs=`<div class="choices mqchs">${ids.map((cid,i)=>{const x=VBY[cid],c=cid===id;
+      return `<button type="button" class="choice${ans?(c?' ok':i===pk?' bad':''):''}" data-i="${i}" data-id="${cid}" ${ans?'disabled':''}><span class="ck">${i+1}</span><span class="cv${sent?' ja':''}">${sent?F(x,'word'):esc(x.meaning_en)}</span></button>`}).join('')}</div>`;
+    let a='';if(ans){const s=dkSample(v);
+      a=`<section class="mqa"><div class="mqah"><b class="ja mqaw">${esc(form)}</b>${hasKanji(v.word)?`<span class="ja mqar">${esc(v.reading)}</span>`:''}<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(v.word)?v.reading:v.word)}" aria-label="Listen to word">${SPK_ICON}</button></div>
+       <p class="mqam">${esc(v.meaning_en)}</p>
+       ${s?`<section class="sxs" id="mqsx"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu" id="mqsfu" aria-pressed="false" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen to sentence">${SPK_ICON}</button></span></div>
+        <p class="sxj ja">${s.html}</p>${s.en?`<div class="tbox sm" role="button" tabindex="0" id="mqen" aria-expanded="false"><span class="tbl">${DKI.eye}<span>Tap to reveal</span></span><span class="tbv">${esc(s.en)}</span></div>`:''}</section>`:''}</section>`}
+    body=`<div class="mqc">${fu}${q}</div>${chs}${a}${ans?`<div class="nextbar"><button type="button" class="btn primary big full" id="mqnx">Next →</button></div>`:''}`}
+  app.innerHTML=`<div class="mq${M.fu?' fu':''}" data-mode="${M.mode}">${top}${body}</div>`;
+  const $q=s=>app.querySelector(s);
+  $q('#mqx').onclick=()=>{if(NAV.d>0)history.back();else replaceTo('mori')};
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{if(M.mode===b.dataset.m)return;M.mode=b.dataset.m;store.set('mqMode',M.mode);M.used=new Set();mqBegin();mqPaint(false);window.scrollTo(0,0)});
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const n=+b.dataset.n;if(M.size===n)return;M.size=n;store.set('mqSize',n);M.used=new Set();mqBegin();mqPaint(false);window.scrollTo(0,0)});
+  const fb=$q('#mqfu');if(fb)fb.onclick=()=>{M.fu=!M.fu;const r=$q('.mq');r.classList.toggle('fu',M.fu);fb.classList.toggle('on',M.fu);fb.setAttribute('aria-pressed',M.fu)};
+  app.querySelectorAll('.mqchs .choice').forEach(b=>b.onclick=()=>mqPick(+b.dataset.i));
+  const nx=$q('#mqnx');if(nx)nx.onclick=mqNext;
+  const sf=$q('#mqsfu');if(sf)sf.onclick=()=>{const s=$q('#mqsx'),on=s.classList.toggle('fu');sf.classList.toggle('on',on);sf.setAttribute('aria-pressed',on)};
+  const en=$q('#mqen');if(en){const t=()=>{const o=en.classList.toggle('open');en.setAttribute('aria-expanded',o)};en.onclick=t;en.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}}
+  const more=$q('#mqmore');if(more)more.onclick=()=>{mqBegin();mqPaint(false);window.scrollTo(0,0)};
+  const ag=$q('#mqagain');if(ag)ag.onclick=()=>{M.used=new Set();mqBegin();mqPaint(false);window.scrollTo(0,0)};
+  const rt=$q('#mqretry');if(rt)rt.onclick=()=>{mqBegin(M.q.filter(i=>M.res[i]===false));mqPaint(false);window.scrollTo(0,0)};
+  const dy=$q('#mqdays');if(dy)dy.onclick=()=>replaceTo('mori');
+  window.scrollTo(0,keep?y:0)}
+function mqPick(i){const M=MQ;if(!M||M.fin)return;const id=M.q[M.i];if(M.pick[id]!=null)return;const ids=M.ch[id];if(!ids||i<0||i>=ids.length)return;
+  M.pick[id]=i;const ok=ids[i]===id;M.res[id]=ok;mqGrade(VBY[id],ok);mqPaint(true);
+  if(window.__n1test)window.__n1test.lastMq=ok}
+function mqNext(){const M=MQ;if(!M||M.fin||M.pick[M.q[M.i]]==null)return;if(M.i+1>=M.q.length)M.fin=true;else M.i++;mqPaint(false)}
+document.addEventListener('keydown',e=>{if(!MQ||!/^mq\//.test(cur||'')||e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||''))return;
+  if(/^[1-4]$/.test(e.key)&&!MQ.fin){mqPick(+e.key-1);return}
+  if((e.key==='Enter'||e.key==='ArrowRight')&&app.querySelector('#mqnx')&&e.target.tagName!=='BUTTON'){e.preventDefault();mqNext()}});
+document.addEventListener('keydown',e=>{if(DKK&&/^(vocab|kanjicards|mori\/(\d+|r))(\/|$)/.test(cur||'')&&$('#dc'))DKK(e)});
 
 /* ---------- Shell: header, tabs, routing ---------- */
 let cur='',NAV={k:0,d:0},navCtr=+sessionStorage.getItem('n1_navk')||0;const SCR=(()=>{try{return JSON.parse(sessionStorage.getItem('n1_scr'))||{}}catch(e){return{}}})();
@@ -903,12 +1008,12 @@ function resumeQuiz(){if(S.done)return results(false);const a=S.ans||{};showQ();
 function resumeStudy(){if(SS.graded){SS.i++;SS.graded=false;SS.shown=false}const sh=SS.shown;SS.shown=false;studyCard();if(sh&&SS.items[SS.i])reveal(SS.items[SS.i])}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#qend')&&confirm('End this quiz? Answers so far are saved.')){S=null;saveSess();replaceTo('quiz')}});
 const TABS=[['home',ICONS.home,'Home'],['quiz',ICONS.quiz,'Quiz'],['vocab',ICONS.vocab,'Words'],['kanji',ICONS.kanji,'Kanji'],['progress',ICONS.progress,'Progress']];
-const TITLES={home:'JLPT N1',mori:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
+const TITLES={home:'JLPT N1',mori:'モリタン',mq:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
 function header(){const h=$('header'),root=(cur||'home').split('/')[0],showBack=NAV.d>0||root!=='home';
   h.innerHTML=`${showBack?`<button class="hb icon" id="hbk" aria-label="Back">${ICONS.back}</button>`:'<span class="hbsp"></span>'}<a href="#home" class="htl">${esc(TITLES[root]||'JLPT N1')}</a>
    <span class="hbr"><a class="hb icon" id="hsr" href="#search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><button class="hb icon${bkNeedRemind()?' bkdot':''}" id="hs" aria-label="Settings" title="Settings">⚙</button></span>`;
   if($('#hbk'))$('#hbk').onclick=goBack;$('#hs').onclick=openSettings;
-  const tabRoot=root==='mori'?'home':(root==='kanjicards'||root==='similar')?'kanji':(root==='tips'||root==='study'||root==='studyguide'||['today','mistakes','rq','search','gpairs','drills','drill','recall','road'].includes(root))?'home':root;
+  const tabRoot=root==='mori'||root==='mq'?'home':(root==='kanjicards'||root==='similar')?'kanji':(root==='tips'||root==='study'||root==='studyguide'||['today','mistakes','rq','search','gpairs','drills','drill','recall','road'].includes(root))?'home':root;
   $('#tabs').innerHTML=TABS.map(([k,i,l])=>`<a href="#${k==='kanji'&&store.get('kanjiMode','grid')==='cards'?'kanjicards':k}" data-tab="${k}" class="tab${tabRoot===k?' on':''}" ${tabRoot===k?'aria-current="page"':''}><span class="ti">${i}</span><span>${l}</span></a>`).join('');
   $('#tabs').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{const t=a.dataset.tab;   // entering a tab fresh → new random order
     if(t==='vocab'){ORDER.vocab=null;delete VS.vocab}if(t==='kanji'){ORDER.kanji=null;delete VS.kanjicards;delete VS.kanji}
@@ -920,13 +1025,13 @@ function route(){if(S&&S.view!=null){S.si=S.view;S.ans={...((S.past||{})[S.view]
   snap();const prev=NAV,st=history.state;
   if(st&&st.k!=null)NAV={k:st.k,d:st.d||0};else{NAV={k:++navCtr,d:cur?prev.d+1:0};history.replaceState(NAV,'');sessionStorage.setItem('n1_navk',navCtr)}
   const fresh=!!pending||!SCR[NAV.k];
-  cur=h;if(h!=='home'&&!h.startsWith('progress'))store.set('last',h);header();applyFocus();document.documentElement.dataset.r=/^mori\/\d+/.test(h)?'mtdeck':h.split('/')[0];if(audio)audio.pause();
+  cur=h;if(h!=='home'&&!h.startsWith('progress'))store.set('last',h);header();applyFocus();document.documentElement.dataset.r=/^mori\/(\d+|r)/.test(h)?'mtdeck':h.split('/')[0];if(audio)audio.pause();
   const [p,arg]=h.split('/');const a=arg&&decodeURIComponent(arg);
   if(p==='quiz'){if(a==='play'){if(pending){const f=pending;pending=null;if(f()===false)return history.back()}else if(S||QSESS[NAV.k]){const e=QSESS[NAV.k];if(e){try{const o=deserS(e);if(!S||o.sid!==S.sid)S=o}catch(_){}}resumeQuiz()}else{pending=null;return replaceTo('quiz')}}else{pending=null;quizSetup()}}else render(p,a);
   const sv=fresh?null:SCR[NAV.k];if(sv&&sv.open){const ds=app.querySelectorAll('details');sv.open.forEach(i=>{if(ds[i])ds[i].open=true})}
   const y=sv?sv.y:(p==='quiz'||p==='study'?0:(VS[h]||{}).y||0);window.scrollTo(0,y);requestAnimationFrame(()=>window.scrollTo(0,y));saveSess();
 }
-function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else home()}
+function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a==='r')deck('vocab',null,mtAllOpt());else if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='mq'){if(a&&MTD[+a-1])mtQuiz(+a);else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else home()}
 function rerender(){const y=window.scrollY;
   if(S&&!S.done&&document.querySelector('.choice')){const a=S.ans||{};showQ();for(const j in a){S.ans[j]=a[j];renderAnswered(+j,false)}}
   else if(S&&S.done)results(false);
@@ -987,7 +1092,8 @@ function sched(st,g){st=Object.assign({ef:2.5,iv:0,reps:0,lap:0,seen:0},st||{});
   else if(st.iv<1)iv={2:1,3:1,4:3}[g];
   else{const b=st.iv;iv=g===2?Math.max(b+1,Math.round(b*1.2)):g===3?Math.max(b+2,Math.round(b*st.ef)):Math.max(b+3,Math.round(b*st.ef*1.3))}
   if(g===2)st.ef=Math.max(1.3,st.ef-.15);if(g===4)st.ef=Math.min(2.8,st.ef+.15);
-  if(g>1)st.reps++;st.seen++;st.iv=Math.min(3650,iv);st.d=t+st.iv;st.last=t;return st}
+  if(g===4)iv=Math.max(iv,14);
+  if(g>1)st.reps++;st.seen++;st.iv=Math.min(3650,iv);st.d=t+st.iv;st.last=t;st.ls=Date.now();return st}
 // v90: grade from Cards view into the same SRS store Study uses (Again=1, Unsure=2, Know=3)
 function cardGrade(key,g){const db=srsDB(),was=db[key];db[key]=sched(was,g);store.set('srs',db);const d=dn();
   if(!was){const n=store.get('srsNew',{});n[d]=n[d]||{w:0,k:0};n[d][key[0]]++;for(const k in n)if(+k<d-30)delete n[k];store.set('srsNew',n);if(key[0]==='w')store.set('srsPri',store.get('srsPri',[]).filter(k=>k!==key))}
@@ -1015,7 +1121,7 @@ function buildQueue(mode){const db=srsDB(),t=dn(),cfg=srsCfg(),nt=newToday(),wan
 // v100: no 'type the reading' card when the headword has no kanji (e.g. あせる)
 const hasKanji=w=>/[\u3400-\u9fff\uf900-\ufaff々]/.test(w||'');
 function wordTypes(v){const t=hasKanji(v.word)?['wr','mw','ty']:['wr','mw'];if(v.example_ja&&v.example_ja.includes(v.word))t.splice(2,0,'cz');return t}
-window.__n1test={hasKanji,wordTypes:v=>wordTypes(v),words:()=>V,mc:()=>SS&&SS.items[SS.i]&&SS.items[SS.i].mc,forceK:(c,t)=>{if(!SS||!KBY[c])return false;SS.items[SS.i]={key:'k'+c,type:t};SS.shown=false;SS.known=null;SS.graded=false;studyCard();return true},wd:(w,cz)=>{const v=V.find(x=>x.word===w);return v?wordDistractors(v,cz).map(x=>x.word):null},rd:w=>{const v=V.find(x=>x.word===w);return v?readingDistractors(v.word,v.reading,v.kanji):null},force:(w,t)=>{const v=V.find(x=>x.word===w);if(!SS||!v)return false;SS.items[SS.i]={key:'w'+v.id,type:t};SS.known=null;SS.shown=false;SS.known=null;SS.graded=false;studyCard();return true}};
+window.__n1test={mq:()=>MQ,mqChoices,mqCloze,mqOrder,mqForm,hasKanji,wordTypes:v=>wordTypes(v),words:()=>V,mc:()=>SS&&SS.items[SS.i]&&SS.items[SS.i].mc,forceK:(c,t)=>{if(!SS||!KBY[c])return false;SS.items[SS.i]={key:'k'+c,type:t};SS.shown=false;SS.known=null;SS.graded=false;studyCard();return true},wd:(w,cz)=>{const v=V.find(x=>x.word===w);return v?wordDistractors(v,cz).map(x=>x.word):null},rd:w=>{const v=V.find(x=>x.word===w);return v?readingDistractors(v.word,v.reading,v.kanji):null},force:(w,t)=>{const v=V.find(x=>x.word===w);if(!SS||!v)return false;SS.items[SS.i]={key:'w'+v.id,type:t};SS.known=null;SS.shown=false;SS.known=null;SS.graded=false;studyCard();return true}};
 function kanjiTypes(c){const t=['km'];if(sampleV(c))t.push('kw');if(simGroup(c)&&sampleV(c))t.push('ks');return t}
 function pickType(key,st){const ts=key[0]==='w'?wordTypes(VBY[+key.slice(1)]):kanjiTypes(key.slice(1));if(!st||!st.seen)return ts[0];return ts[(st.seen+key.length)%ts.length]}
 // v126: multiple-choice recall. mw/cz -> pick the word; wr (kanji) & kw -> pick the reading; wr (kana) -> pick the meaning.
@@ -1252,6 +1358,7 @@ const BK_KEEP=new Set(['n1_theme','n1_ts','n1_furigana','n1_focus','n1_schema'])
 function bkApply(j,mode){const d=j.data;
   if(mode==='replace'){Object.keys(localStorage).filter(k=>k.startsWith('n1_')).forEach(k=>localStorage.removeItem(k));for(const k in d)if(k.startsWith('n1_'))localStorage.setItem(k,d[k]);return}
   for(const k in d){if(!k.startsWith('n1_'))continue;const cur=localStorage.getItem(k);if(cur==null){localStorage.setItem(k,d[k]);continue}if(BK_KEEP.has(k))continue;
+    if(k==='n1_moriPos'){try{if((JSON.parse(d[k]).t||0)>(JSON.parse(cur).t||0))localStorage.setItem(k,d[k])}catch(e){}continue}
     if(k==='n1_qLast'){try{const a=JSON.parse(cur),b=JSON.parse(d[k]),o={...a};for(const i in b)if(!o[i]||(b[i][0]||0)>(o[i][0]||0))o[i]=b[i];localStorage.setItem(k,JSON.stringify(o))}catch(e){}continue}
     try{localStorage.setItem(k,JSON.stringify(bkMergeVal(JSON.parse(cur),JSON.parse(d[k]))))}catch(e){}}}
 function bkImportFile(f){if(!f)return;f.text().then(t=>{const r=bkParse(t);if(!r.ok){alert(r.err);return}bkConfirm(r)})}
@@ -1743,7 +1850,7 @@ window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={qp:{tier:(
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
 function hScrollable(t){for(let n=t;n&&n!==app&&n.nodeType===1;n=n.parentElement){const o=getComputedStyle(n).overflowX;if((o==='auto'||o==='scroll')&&n.scrollWidth>n.clientWidth+2)return true}return false}
-function dkOn(){return /^(vocab|kanjicards|mori\/\d+)(\/|$)/.test(cur||'')&&!!$('#dc')}
+function dkOn(){return /^(vocab|kanjicards|mori\/(\d+|r))(\/|$)/.test(cur||'')&&!!$('#dc')}
 function swEl(){return (cur||'').startsWith('study/')?$('#sc'):(cur||'')==='quiz/play'?app:dkOn()?$('#dc'):null}
 function studyGradeSwipe(){return ((cur||'').startsWith('study/')&&SS&&SS.view==null&&(SS.shown||SS.known))||(dkOn()&&!OV&&!!DKG)}
 function swFb(kind){const el=$('#sc,#dc');if(!el)return;el.classList.remove('sw-good','sw-hard','sw-again');let t=el.querySelector('.swfb');
