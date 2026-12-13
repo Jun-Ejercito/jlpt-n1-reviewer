@@ -1401,3 +1401,8 @@ html[data-r=vocab] #app,html[data-r=kanjicards] #app{flex:1;display:flex;flex-di
 
 /* v143 Seen N/total line (Road, Mock) */
 .seenl{margin:2px 2px 8px;font-variant-numeric:tabular-nums}
+/* v145: 日本語の森🌲 group (blue theme) */
+.s3 .sg{background:linear-gradient(145deg,#3b82c4,#1f5a96)}
+.s3 .sbar i{background:#3b82c4}
+.qmori .qh2 small{display:none}
+.qmori{margin:0 0 14px}.qmori .qh2{margin:0 0 8px}

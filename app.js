@@ -1,8 +1,10 @@
 (function(){
 'use strict';
-const APP_VERSION='v144';
-const SECTIONS=['文字・語彙','文法','読解'];
-const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'}};
+const APP_VERSION='v145';
+const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
+const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
+// v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
+const exSec=q=>{const s=secOf(q);return s===MORI?'文字・語彙':s};
 const IC=(d,extra='')=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
 const ICONS={
  home:IC('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>'),
@@ -128,14 +130,14 @@ function progress(){
 let S=null;
 function quizSetup(){
   const cats=SECTIONS.filter(x=>Q.some(q=>secOf(q)===x)),missed=store.get('missed',[]),o=store.get('quizOpts',{cats:[],shuffle:true,n:10,autoplay:false});let sel=selCats(o);
-  const secCards=cats.map((sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null,inf=SEC_INFO[sec];
+  const mainCats=cats.filter(c=>c!==MORI),card=(sec,i)=>{const n=Q.filter(q=>secOf(q)===sec).length,x=secStats(sec),p=x.a?pct(x.k,x.a):null,inf=SEC_INFO[sec];
     const tip=sec==='読解'?`<a class="sectips" href="#tips">読解 Tips</a>`:'';
-    const en={ '文字・語彙':'Vocab','文法':'Grammar','読解':'Reading' }[sec]||inf.en;
+    const en={ '文字・語彙':'Vocab','文法':'Grammar','読解':'Reading',[MORI]:'用法' }[sec]||inf.en;
     return `<div class="secwrap"><button type="button" class="seccard compact s${i}" data-sec="${esc(sec)}"><span class="sg">${inf.glyph}</span><span class="stx"><b>${esc(en)}</b><small>${esc(sec)}</small></span>
-     <span class="smeta"><span>${n}</span>${p!=null?`<span>${p}%</span>`:''}</span></button>${tip}</div>`}).join('');
+     <span class="smeta"><span>${n}</span>${p!=null?`<span>${p}%</span>`:''}</span></button>${tip}</div>`},secCards=mainCats.map(card).join(''),moriCard=cats.includes(MORI)?card(MORI,3):'';
   app.innerHTML=`<h1 class="pt">Quiz <small>問題</small></h1>${S&&!S.done?`<a class="card resq" href="#quiz/play">▶ <b>Resume your quiz</b> <span class="mut sm">· question ${S.si+1}/${S.steps.length}</span></a>`:''}
   <div class="qquick"><button class="btn ghost" id="qqs">${ICONS.bolt} Quick quiz <small class="mut">10</small></button></div>
-  <div class="qsecs"><h2 class="qh2">Sections <small>分野</small></h2><div class="secgrid compact">${secCards}</div></div>
+  <div class="qsecs"><h2 class="qh2">Sections <small>分野</small></h2><div class="secgrid compact">${secCards}</div></div>${moriCard?`<div class="qmori" id="qmori"><h2 class="qh2">日本語の森🌲 <small>Usage</small></h2><div class="secgrid compact">${moriCard}</div></div>`:''}
   <div class="card form">
   <div class="msec"><span class="lbl">Section</span><div class="secpills" id="secp" role="group" aria-label="Sections"><button type="button" class="spill" data-c="" aria-pressed="false">全部 All <small>${Q.length}</small></button>${cats.map(c=>`<button type="button" class="spill" data-c="${esc(c)}" aria-pressed="false">${esc(c)} <small>${Q.filter(q=>secOf(q)===c).length}</small></button>`).join('')}</div><p class="mut sm" id="selc"></p></div>
   <label><span class="lbl">Number of questions</span><input id="n" type="number" min="1" max="${Q.length}" value="${o.n}"></label>
@@ -1303,7 +1305,7 @@ function mistakesView(){const m=mistDB(),f=store.get('mistF','');
   const rows=Object.keys(m).map(id=>QBY[id]).filter(q=>q&&(!f||secOf(q)===f)).sort((a,b)=>m[b.id].t-m[a.id].t);
   const all=Object.keys(m).filter(id=>QBY[id]).length;
   app.innerHTML=`<div class="ph"><h1 class="pt">Mistakes 間違いノート</h1></div>
-  <div class="mfil">${seg3('mf',[['','All'],...SECTIONS.map(s=>[s,SEC_INFO[s].glyph+' '+s])],f)}</div>
+  <div class="mfil">${seg3('mf',[['','All'],...SECTIONS.map(s=>[s,s===MORI?'森 用法':SEC_INFO[s].glyph+' '+s])],f)}</div>
   ${(()=>{const t=dn(),due=rows.filter(q=>m[q.id].d<=t).length;return (due?`<button class="btn primary full" id="mdv">↺ Review due <small>${due}</small></button>`:'')+(rows.length?`<button class="btn ${due?'ghost':'primary'} full" id="mrv">Review all <small>${rows.length}</small></button>`:'')})()}
   ${(()=>{const a=rcAll().length,d=rcDue().length;return a?`<a class="hrow rcrow" href="#recall"><span>思</span><b>Recall cards</b><small class="mut">${d?d+' due · ':''}${a} scheduled</small><span class="chev">${ICONS.chev}</span></a>`:''})()}
   <a class="hrow rcrow" href="#drills"><span>弱</span><b>Weak-point drills</b><span class="chev">${ICONS.chev}</span></a>
@@ -1439,7 +1441,7 @@ function mockPlay(){clearInterval(MT);if(!M)return replaceTo('mock');if(M.done)r
   $('#mfin').onclick=()=>{const left=L.length-Object.keys(M.ans).length;if(confirm(left?`${left} unanswered. Finish and score now?`:'Finish and score now?'))mockFinish()};
   const tick=()=>{const r=(M.end-Date.now())/1000,e=$('#mtm');if(!e||cur!=='mock/play'){clearInterval(MT);return}e.textContent=mFmt(r);e.classList.toggle('low',r<300);if(r<=0){clearInterval(MT);toast('Time is up');mockFinish()}};MT=setInterval(tick,1000)}
 function mockFinish(){if(!M||M.done)return;clearInterval(MT);const L=M.ids.map(i=>QBY[i]),sc={};MSECS.forEach(s=>sc[s]={c:0,t:0});
-  for(const q of L){const k=M.ans[q.id],ok=k===String(q.answer),s=sc[secOf(q)];s.t++;if(ok)s.c++;
+  for(const q of L){const k=M.ans[q.id],ok=k===String(q.answer),s=sc[exSec(q)];s.t++;if(ok)s.c++;
     if(k!=null){const qa=store.get('qAtt',{});qa[q.id]=(qa[q.id]||0)+1;store.set('qAtt',qa);qResAdd(q,ok);mistRec(q,ok);if(!ok){srsMiss(q);rcAdd(q,k)}}}
   const s60=s=>s.t?Math.round(60*s.c/s.t):0,lk=(sc['文字・語彙'].t+sc['文法'].t)?Math.round(60*(sc['文字・語彙'].c+sc['文法'].c)/(sc['文字・語彙'].t+sc['文法'].t)):0,rd=s60(sc['読解']);
   M.done=true;M.res={sc,lk,rd,tot:lk+rd,used:Math.round((M.secs*1000-(M.end-Date.now()))/60000)};mSave();
@@ -1479,7 +1481,7 @@ function roadPlan(){let start=store.get('roadStart','');if(!start){start=dayKey(
 function rdLimit(L){return L.reduce((a,q)=>a+(secOf(q)==='読解'?PACE_T(q):RD_ITEM),0)}
 function rdPick(st){const last=new Set(store.get('roadLast',[])),want={'文字・語彙':st.mix.v,'文法':st.mix.g,'読解':st.mix.r},out=[];
   for(const sec of SECTIONS){const need=want[sec];if(!need)continue;const gs=new Set(),units=[];
-    for(const q of Q){if(secOf(q)!==sec)continue;const g=q.passage_group;if(g){if(gs.has(g))continue;gs.add(g);units.push(Q.filter(x=>x.passage_group===g).sort((a,b)=>a.id-b.id))}else units.push([q])}
+    for(const q of Q){if(exSec(q)!==sec)continue;const g=q.passage_group;if(g){if(gs.has(g))continue;gs.add(g);units.push(Q.filter(x=>x.passage_group===g).sort((a,b)=>a.id-b.id))}else units.push([q])}
     let c=0;for(const u of qPriority(units,u=>last.has(u[0].id)?.9:0).map(o=>o.u)){if(c>=need)break;if(sec==='読解'&&c+u.length>need+1&&c>0)continue;out.push(...u);c+=u.length}}
   store.set('roadLast',out.map(q=>q.id));return out}
 let RS=(()=>{try{return JSON.parse(sessionStorage.getItem('n1_roadS'))}catch(e){return null}})(),RT=0;
