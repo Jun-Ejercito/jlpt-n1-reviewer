@@ -1264,10 +1264,10 @@ button.say.spk,.fb button.say.spk{display:inline-grid;place-items:center;width:3
 @media(max-width:360px){.mcopt.ja .cv{font-size:1.1em}}
 
 /* ---------- v132: Words / Kanji deck redesign ---------- */
-html[data-r=vocab] header,html[data-r=kanjicards] header{display:none}
-html[data-r=vocab] main,html[data-r=kanjicards] main{display:flex;flex-direction:column;height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));min-height:0;padding-top:8px;padding-bottom:0;overflow:hidden}
-html[data-r=vocab] #app,html[data-r=kanjicards] #app{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-@media (min-width:1000px){html[data-r=vocab] main,html[data-r=kanjicards] main{height:calc(100dvh - var(--s5));max-height:calc(100dvh - var(--s5))}}
+html[data-r=vocab] header,html[data-r=kanjicards] header,html[data-r=mtdeck] header{display:none}
+html[data-r=vocab] main,html[data-r=kanjicards] main,html[data-r=mtdeck] main{display:flex;flex-direction:column;height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tabh) - 24px - env(safe-area-inset-bottom));min-height:0;padding-top:8px;padding-bottom:0;overflow:hidden}
+html[data-r=vocab] #app,html[data-r=kanjicards] #app,html[data-r=mtdeck] #app{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+@media (min-width:1000px){html[data-r=vocab] main,html[data-r=kanjicards] main,html[data-r=mtdeck] main{height:calc(100dvh - var(--s5));max-height:calc(100dvh - var(--s5))}}
 .dk{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 .dkbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;justify-content:space-between;margin:0 -4px;padding:calc(2px + env(safe-area-inset-top)) 0 0;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .dkt{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--serif);font-weight:600;letter-spacing:.16em;font-size:.95em;pointer-events:none;white-space:nowrap}
@@ -1406,3 +1406,21 @@ html[data-r=vocab] #app,html[data-r=kanjicards] #app{flex:1;display:flex;flex-di
 .s3 .sbar i{background:#3b82c4}
 .qmori .qh2 small{display:none}
 .qmori{margin:0 0 14px}.qmori .qh2{margin:0 0 8px}
+
+/* v146: モリタン card + Day 1–41 deck picker (blue theme, slim rows) */
+a.seccard{text-decoration:none}
+.mtdays{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}
+.mtday{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r);background:var(--card);border:1px solid color-mix(in srgb,var(--line) 85%,transparent);color:var(--ink);text-decoration:none}
+.mtday:active{transform:scale(.99)}
+.mtn{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;font-weight:700;font-size:.9em;color:#fff;background:linear-gradient(145deg,#3b82c4,#1f5a96);font-variant-numeric:tabular-nums}
+.mtx{display:flex;flex-direction:column;min-width:0}.mtx b{font-size:.9em;font-weight:600}
+.mtx small{font-size:.72em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtm{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.mtc{font-size:.72em;color:var(--mut);font-variant-numeric:tabular-nums}
+.mtbar{display:flex;width:64px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
+.mtbar .k{background:#2f9e5b}.mtbar .l{background:#3b82c4}
+
+/* v146b: 日本語の森🌲 group moved to Home (below the shortcuts) */
+#app>#qmori{margin:14px 0 4px}
+#app>#qmori .secgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:340px){#app>#qmori .secgrid{gap:6px}}
