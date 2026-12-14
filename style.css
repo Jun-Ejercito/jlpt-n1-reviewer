@@ -1310,7 +1310,7 @@ html[data-r=vocab] #app,html[data-r=kanjicards] #app,html[data-r=mtdeck] #app{fl
 .dkpair .tbv{font-size:1.12em;word-break:keep-all}.tbv .rdot{display:inline-block;padding:0 .12em}
 .tbox.sm{min-height:40px;padding:6px 10px;font-size:.86em}.tbox.sm .tbv{font-size:1em;text-align:left}
 .sxs{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px 10px;box-shadow:var(--shadow);margin-top:0}
-.sxh{display:flex;align-items:center;justify-content:space-between}
+.sxh{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between}/* v149: あ + 🔊 moved to the left edge (left-handed use); label moves right */
 .sxh .lbl{font-size:.68em;font-weight:600;letter-spacing:.12em;color:var(--mut)}
 .sxb{display:flex;gap:6px;align-items:center}
 .sxfu{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--mut);font:inherit;font-size:.9em;cursor:pointer;padding:0}
@@ -1438,9 +1438,9 @@ html[data-r=mq] main{padding-top:8px}
 .mqg{display:inline-flex;gap:4px}.mqg .dkchip{padding:4px 11px;font-size:.78em}
 .mq .dkchip.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .mqc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:132px;padding:14px 12px 10px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
-.mqc .mqfu{position:absolute;top:8px;right:8px}
+.mqc .mqfu{position:absolute;top:8px;left:8px}/* v149: moved to the left */
 .mqc .dkw{font-size:max(1.8rem,min(3.1rem,calc(70vw / var(--n,3))));padding:0 6px}
-.mqs{margin:0;padding:12px 30px 4px 4px;font-size:1.2em;line-height:2;text-align:left;align-self:stretch}
+.mqs{margin:0;padding:12px 4px 4px 30px;font-size:1.2em;line-height:2;text-align:left;align-self:stretch}
 .mqb{display:inline-block;min-width:3.2em;text-align:center;border-bottom:2px solid var(--accent);color:var(--accent);margin:0 2px;line-height:1.2}
 mark.mqfill{background:none;color:var(--ok);font-weight:700;border-bottom:2px solid var(--ok)}
 .mq:not(.fu) .mqc rt,.mq:not(.fu) .mqchs rt{display:none}
