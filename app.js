@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v147';
+const APP_VERSION='v148';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -460,7 +460,7 @@ const surfOf=el=>{const c=el.cloneNode(true);c.querySelectorAll('rt,rp').forEach
 let wsheet=null,wcur=null;
 function closeWord(){closeWordRaw();ovDrop()}
 function closeWordRaw(){if(wsheet)wsheet.classList.remove('show');if(wcur)wcur.classList.remove('on');wcur=null}
-function showWord(el){loadGloss().then(G=>{const g=G[+el.dataset.g];if(!g)return;
+function showWord(el){loadGloss().then(G=>{const gi=+el.dataset.g,g=gi<G.length?G[gi]:(window.EXWG||[])[gi-G.length];if(!g)return;
   if(wcur)wcur.classList.remove('on');wcur=el;el.classList.add('on');
   if(!wsheet){wsheet=document.createElement('div');wsheet.className='wsheet';wsheet.setAttribute('role','dialog');document.body.appendChild(wsheet)}
   const [lem,lr,pos,gl,vw,rare]=g,surf=el.dataset.s||surfOf(el),sr=el.dataset.r||lr,isG=pos==='grammar';
@@ -695,7 +695,7 @@ function kanjiGrid(){
 function sampleWords(c,limit){const ws=V.filter(v=>(v.kanji||[]).includes(c));
   if(!ws.length)return '<p class="mut sm">No sample words</p>';
   const item=(v,i)=>`<div class="sw-item${limit&&i>=limit?' more':''}"><a class="sw-head" href="#vocab/${encodeURIComponent(v.word)}"><b class="sw-w">${F(v,'word')}</b>${RD(v,"sw-r")}<span class="sw-m">${esc(v.meaning_en)}</span><span class="wa">›</span></a>
-    ${v.example_ja?`<div class="sw-ex"><div class="ja">${F(v,'example_ja')}</div><div class="mut sm">${esc(v.example_en)}</div></div>`:''}</div>`;
+    ${v.example_ja?`<div class="sw-ex"><div class="ja" data-exw="${v.id}">${F(v,'example_ja')}</div><div class="mut sm">${esc(v.example_en)}</div></div>`:''}</div>`;
   return `<div class="swlist${limit&&ws.length>limit?' collapsed':''}"><span class="lbl">Sample words (${ws.length})</span>${ws.map(item).join('')}${limit&&ws.length>limit?`<button class="btn sm ghost showall" type="button">Show all (${ws.length})</button>`:''}</div>`}
 function wireSamples(root){root.querySelectorAll('.showall').forEach(b=>{b.onclick=e=>{e.stopPropagation();b.closest('.swlist').classList.remove('collapsed');b.remove()};b.onpointerdown=e=>e.stopPropagation()})}
 function kanjiDetail(c){
@@ -723,7 +723,7 @@ function dkSample(v){if(!v)return null;
   for(const i of v.source_question_ids||[]){const q=QBY[i];if(q&&q.audio&&q.complete_sentence&&q.complete_sentence.includes(v.word)){
     const hr=String(q.answer_word)===v.word&&q.complete_sentence_hl&&q.complete_sentence_hl_ruby;
     return {html:hr?`${hr[0]}<mark class="hl">${hr[1]}</mark>${hr[2]}`:F(q,'complete_sentence'),en:q.complete_sentence_en||'',text:q.complete_sentence,audio:q.audio}}}
-  return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:''}:null}
+  return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:'',exw:String(v.id)}:null}
 // Kanji Details: the existing kanji info (look-alikes, memory story, stroke order, readings) in a sheet; Back closes it (one step)
 function kdSheet(list,start){if(!list.length)return;let c=start&&list.includes(start)?start:list[0];
   const el=document.createElement('div');el.className='psheet kdsheet';el.setAttribute('role','dialog');el.setAttribute('aria-label','Kanji details');
@@ -779,7 +779,7 @@ function deck(kind,focus,mt){
      <div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
      <div class="dkboxes">${boxes}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>
-      <p class="sxj ja">${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm'):''}</section>`:''}
+      <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm'):''}</section>`:''}
      ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function render(){
     if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
@@ -921,7 +921,7 @@ function mqPaint(keep){const M=MQ,y=window.scrollY,d=M.d,tot=M.q.length,id=M.q[M
       a=`<section class="mqa"><div class="mqah"><b class="ja mqaw">${esc(form)}</b>${hasKanji(v.word)?`<span class="ja mqar">${esc(v.reading)}</span>`:''}<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(v.word)?v.reading:v.word)}" aria-label="Listen to word">${SPK_ICON}</button></div>
        <p class="mqam">${esc(v.meaning_en)}</p>
        ${s?`<section class="sxs" id="mqsx"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu" id="mqsfu" aria-pressed="false" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen to sentence">${SPK_ICON}</button></span></div>
-        <p class="sxj ja">${s.html}</p>${s.en?`<div class="tbox sm" role="button" tabindex="0" id="mqen" aria-expanded="false"><span class="tbl">${DKI.eye}<span>Tap to reveal</span></span><span class="tbv">${esc(s.en)}</span></div>`:''}</section>`:''}</section>`}
+        <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?`<div class="tbox sm" role="button" tabindex="0" id="mqen" aria-expanded="false"><span class="tbl">${DKI.eye}<span>Tap to reveal</span></span><span class="tbv">${esc(s.en)}</span></div>`:''}</section>`:''}</section>`}
     body=`<div class="mqc">${fu}${q}</div>${chs}${a}${ans?`<div class="nextbar"><button type="button" class="btn primary big full" id="mqnx">Next →</button></div>`:''}`}
   app.innerHTML=`<div class="mq${M.fu?' fu':''}" data-mode="${M.mode}">${top}${body}</div>`;
   const $q=s=>app.querySelector(s);
@@ -1216,7 +1216,7 @@ function pkWord(v,mean){const hk=hasKanji(v.word),r=hk?`<span class="ja">${esc(v
 function frontHTML(it){const k=it.key,isW=k[0]==='w',t=it.type;
   if(isW){const v=VBY[+k.slice(1)];
     if(t==='wr'&&it.mc)return it.mc.kind==='r'?`<p class="sp">Choose the <b>reading</b></p><div class="sbig ja">${esc(v.word)}</div>${mcHTML(it.mc)}`:`<p class="sp">Choose the <b>meaning</b></p><div class="sbig ja">${esc(v.word)}</div>${mcHTML(it.mc)}`;
-    if(t==='wr')return `<p class="sp">${hasKanji(v.word)?'Read it — recall the <b>reading</b> and <b>meaning</b>':'Recall the <b>meaning</b>'}</p><div class="sbig ja">${esc(v.word)}</div>${pkHint()}<div class="speek" id="pk" hidden aria-live="polite"><p class="pkr"><span class="ja">${esc(v.reading)}</span><span class="pkm"> · ${esc(v.meaning_en)}</span></p>${v.example_ja?`<p class="pkx ja">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</p><p class="pke mut sm">${esc(v.example_en||'')}</p>`:''}</div>`;
+    if(t==='wr')return `<p class="sp">${hasKanji(v.word)?'Read it — recall the <b>reading</b> and <b>meaning</b>':'Recall the <b>meaning</b>'}</p><div class="sbig ja">${esc(v.word)}</div>${pkHint()}<div class="speek" id="pk" hidden aria-live="polite"><p class="pkr"><span class="ja">${esc(v.reading)}</span><span class="pkm"> · ${esc(v.meaning_en)}</span></p>${v.example_ja?`<p class="pkx ja" data-exw="${v.id}">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</p><p class="pke mut sm">${esc(v.example_en||'')}</p>`:''}</div>`;
     if(t==='mw'&&it.mc)return `<div class="smean">${esc(v.meaning_en)}</div>${v.part_of_speech?`<p class="mut sm">${esc(v.part_of_speech)}</p>`:''}${mcHTML(it.mc)}`;
     if(t==='cz'&&it.mc)return `<div class="scloze ja">${esc(v.example_ja).replace(esc(v.word),'<b class="blank">＿＿＿</b>')}</div>${v.example_en?`<p class="mut sm">${esc(v.example_en)}</p>`:''}${mcHTML(it.mc)}`;
     if(t==='mw')return `<p class="sp">Recall the <b>Japanese word</b></p><div class="smean">${esc(v.meaning_en)}</div><p class="mut sm">${esc(v.part_of_speech||'')}</p>${pkWord(v,0)}`;
@@ -1226,7 +1226,7 @@ function frontHTML(it){const k=it.key,isW=k[0]==='w',t=it.type;
   if(t==='km')return `<p class="sp">Recall the <b>meaning</b> and <b>on/kun</b> readings</p><div class="sbig kj">${esc(c)}</div>${pkHint()}<div class="speek kpeek" id="pk" hidden aria-live="polite"><p class="pkr"><span class="pkm">${esc(x.meaning_en)}</span></p><p class="pkk">${x.onyomi.length?onHTML(x.onyomi,1):''} ${x.kunyomi.length?kunHTML(x.kunyomi,1):''}</p></div>`;
   if(t==='kw'&&it.mc)return `<p class="sp">Choose the <b>reading</b></p><div class="sbig ja">${esc(sv.word).replace(esc(c),`<span class="kh">${esc(c)}</span>`)}</div>${mcHTML(it.mc)}`;
   if(t==='kw'){const v=V.find(w=>w.word===sv.word)||sv;  // v57: kanji-card peek
-    return `<p class="sp">Read this word — focus on <b>${esc(c)}</b></p><div class="sbig ja">${esc(sv.word).replace(esc(c),`<span class="kh">${esc(c)}</span>`)}</div>${pkHint()}<div class="speek kpeek" id="pk" hidden aria-live="polite"><p class="pkr"><span class="ja">${esc(v.reading||sv.reading||'')}</span><span class="pkm"> · ${esc(v.meaning_en||sv.meaning_en||'')}</span></p><p class="pkk"><b class="ja">${esc(c)}</b> ${x.onyomi.length?onHTML(x.onyomi,1):''} ${x.kunyomi.length?kunHTML(x.kunyomi,1):''}</p>${v.example_ja?`<p class="pkx ja">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</p><p class="pke mut sm">${esc(v.example_en||'')}</p>`:''}</div>`}
+    return `<p class="sp">Read this word — focus on <b>${esc(c)}</b></p><div class="sbig ja">${esc(sv.word).replace(esc(c),`<span class="kh">${esc(c)}</span>`)}</div>${pkHint()}<div class="speek kpeek" id="pk" hidden aria-live="polite"><p class="pkr"><span class="ja">${esc(v.reading||sv.reading||'')}</span><span class="pkm"> · ${esc(v.meaning_en||sv.meaning_en||'')}</span></p><p class="pkk"><b class="ja">${esc(c)}</b> ${x.onyomi.length?onHTML(x.onyomi,1):''} ${x.kunyomi.length?kunHTML(x.kunyomi,1):''}</p>${v.example_ja?`<p class="pkx ja" data-exw="${v.id}">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</p><p class="pke mut sm">${esc(v.example_en||'')}</p>`:''}</div>`}
   const g=simGroup(c);return `<p class="sp">Which kanji completes the word?</p><div class="sbig ja">${esc(sv.word).replace(esc(c),'<span class="kq">◯</span>')}</div><p class="mut">${esc(sv.reading)} · ${esc(sv.meaning_en)}</p>
    <div class="kopts">${shuffle(g.kanji).map(o=>`<button class="kopt" data-c="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}
 function mnemo(cs){return cs.map(c=>{const x=KBY[c];if(!x)return'';return `<li><b class="ja">${esc(c)}</b> ${esc((x.meaning_en||'').split(';')[0])} — radical <b class="ja">${esc(x.radical||'?')}</b>${x.stroke_count?` · ${x.stroke_count} strokes`:''}${x.onyomi&&x.onyomi.length?` · 音 ${esc(x.onyomi.join('、'))}`:''}</li>`}).join('')}
@@ -1237,7 +1237,7 @@ function backHTML(it){const k=it.key,isW=k[0]==='w',st=srsDB()[k]||{},leech=(st.
     const hk=hasKanji(v.word),sayW=`<button class="say" data-t="${esc(v.word)}" aria-label="Say word">🔊</button>`;
     return `<div class="sans"><div class="sbig ja">${hk&&v.word_ruby?(furi?v.word_ruby:esc(v.word)):esc(v.word)}${hk?'':' '+sayW}</div>${hk?`<div class="srd">${esc(v.reading)} ${sayW}</div>`:''}
      <div class="smean">${esc(v.meaning_en)}${v.part_of_speech?` <span class="spos">${esc(v.part_of_speech)}</span>`:''}</div>
-     ${v.example_ja?`<div class="sex"><div class="ja">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)} <button class="say" data-t="${esc(v.example_ja)}" aria-label="Say example">🔊</button></div><div class="mut sm">${esc(v.example_en)}</div></div>`:''}
+     ${v.example_ja?`<div class="sex"><div class="ja"><span data-exw="${v.id}">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</span> <button class="say" data-t="${esc(v.example_ja)}" aria-label="Say example">🔊</button></div><div class="mut sm">${esc(v.example_en)}</div></div>`:''}
      <div class="slinks">${kOfW(v).map(c=>`<a class="chip ja" href="#kanji/${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}<a class="sm" href="#vocab/${encodeURIComponent(v.word)}">Open card →</a></div>${kOfW(v).filter(c=>KBY[c].mnemonic).map(c=>storyHTML(c)).join('')}${lb}</div>`}
   const c=k.slice(1),x=KBY[c],g=simGroup(c),sw=V.filter(v=>(v.kanji||[]).includes(c)).slice(0,3);
   return `<div class="sans"><div class="sbig kj">${esc(c)}</div><div class="smean">${esc(x.meaning_en)}</div>
@@ -1392,6 +1392,13 @@ function studyGuide(){app.innerHTML=`<div class="ph"><h1 class="pt">How to study
 
 /* ===================== v73 features ===================== */
 const loadJS=(src,key)=>new Promise((ok,no)=>{if(window[key])return ok(window[key]);const sc=document.createElement('script');sc.src=src;sc.onload=()=>ok(window[key]);sc.onerror=no;document.head.appendChild(sc)});
+/* v148: vocabulary example sentences become tap-a-word (same .w[data-g] spans + glossary sheet as everywhere else).
+   The tappable html lives in exw.js (lazy, cached by the SW); elements carry data-exw=<vocab id | sentence> and are swapped in place, so there is no layout change. */
+let exwP=null;const loadEXW=()=>exwP||(exwP=loadJS('exw.js?v='+APP_VERSION.slice(1),'EXW').catch(e=>{exwP=null;throw e}));
+let exwQ=0;function exwUp(){exwQ=0;if(!document.querySelector('[data-exw]'))return;
+  const go=()=>document.querySelectorAll('[data-exw]').forEach(el=>{const h=window.EXW[el.getAttribute('data-exw')];el.removeAttribute('data-exw');if(h)el.innerHTML=h});
+  if(window.EXW)go();else loadEXW().then(go).catch(()=>{})}
+if(typeof window!=='undefined'&&window.MutationObserver)new MutationObserver(()=>{if(!exwQ){exwQ=1;requestAnimationFrame(exwUp)}}).observe(document.body,{childList:true,subtree:true});
 let gpP=null;const loadGP=()=>gpP||(gpP=loadJS('gpairs.js?v='+APP_VERSION.slice(1),'GPAIRS').catch(e=>{gpP=null;throw e}));
 const secGlyph=q=>SEC_INFO[secOf(q)].glyph;
 /* v116 furiText: adds furigana (常用 readings only) to Japanese words inside plain text, from the bank's reading data
@@ -1508,7 +1515,7 @@ function drillDetail(key){app.innerHTML='<p class="mut">Loading…</p>';loadGP()
 let DRRC=null;
 function gcCard(id){const m=/^g(\d+)_(\d+)$/.exec(id);if(!m||!window.GPAIRS)return null;const G=window.GPAIRS,g=G.find(x=>x.id===+m[1]),p=g&&g.patterns[+m[2]];if(!p)return null;
   const pool=[...g.patterns.filter(x=>x!==p),...shuffle(G.flatMap(x=>x.patterns)).slice(0,12)].map(x=>x.en).filter((e,i,a)=>e&&e!==p.en&&a.indexOf(e)===i).slice(0,3);
-  return {q:null,g,k:m[2],c:{w:p.p,r:p.form,m:p.en,o:pool,ex:p.ex,en:p.exen}}}
+  return {q:null,g,k:m[2],c:{w:p.p,r:p.form,m:p.en,o:pool,ex:p.ex,exh:p.ex_w?p.ex_w[1]:'',en:p.exen}}}
 const rcDB=()=>store.get('rc',{});
 const rcCard=id=>{if(String(id)[0]==='g')return gcCard(String(id));const[qi,k]=String(id).split('_'),q=QBY[qi];return q&&q.rc&&q.rc[k]?{q,k,c:q.rc[k]}:null};
 function rcAdd(q,k){if(!q.rc||!q.rc[k])return;const r=rcDB(),id=q.id+'_'+k,e=r[id];r[id]={s:0,d:dn()+RIV[0],n:(e?e.n:0)+1};store.set('rc',r)}
@@ -1525,7 +1532,7 @@ function recallView(a){if(!window.GPAIRS&&(a==='drill'||Object.keys(rcDB()).some
   if(!R_.o||R_.o.id!==id)R_.o={id,o:shuffle([c.m,...c.o])};
   app.innerHTML=hd+`<div class="card rcc"><p class="mut sm">What does this mean?</p><p class="rcw ja">${furiText(c.w)}</p><p class="rcr">${A!=null&&c.r&&!/<rt>/.test(furiText(c.w))?esc(c.r):'&nbsp;'}</p>
   <div class="choices">${R_.o.o.map((m,i)=>`<button class="choice${A!=null?' dis'+(m===c.m?' ok':i===A?' bad':''):''}" data-i="${i}"><span class="cv">${esc(m)}</span></button>`).join('')}</div>
-  ${A!=null?`<div class="rcx">${c.ex?`<div class="ja">${furiText(c.ex)}</div><div class="mut sm">${esc(c.en)}</div>`:''}${x.q?`<a class="mut sm" href="#rq/${x.q.id}">From Q${x.q.id} ›</a>`:`<a class="mut sm" href="#gpairs/${x.g.id}">Grammar pair ›</a>`}</div><button class="btn primary big full" id="rcnx">${R_.i+1<tot?'Next →':'Finish'}</button>`:''}</div>`;
+  ${A!=null?`<div class="rcx">${c.ex?`<div class="ja"${c.exh?'':' data-exw="'+esc(c.ex)+'"'}>${c.exh||furiText(c.ex)}</div><div class="mut sm">${esc(c.en)}</div>`:''}${x.q?`<a class="mut sm" href="#rq/${x.q.id}">From Q${x.q.id} ›</a>`:`<a class="mut sm" href="#gpairs/${x.g.id}">Grammar pair ›</a>`}</div><button class="btn primary big full" id="rcnx">${R_.i+1<tot?'Next →':'Finish'}</button>`:''}</div>`;
   if(A==null)app.querySelectorAll('.rcc .choice').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,ok=R_.o.o[i]===c.m;R_.a=i;if(ok)R_.ok++;rcRec(id,ok);recallView()});
   else $('#rcnx').onclick=()=>{R_.i++;R_.a=null;R_.o=null;recallView();window.scrollTo(0,0)}}
 // ---- v85 mock exam: N1 言語知識・読解 proportions, time scaled from 110 min / 70 items, no feedback until the end
