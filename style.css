@@ -1499,3 +1499,16 @@ mark.mqfill{background:none;color:var(--ok);font-weight:700;border-bottom:2px so
 .kww{font-weight:700;color:var(--accent);font-size:1.06em}
 .kwr{font-size:.8em;color:var(--mut)}
 .kwg{color:var(--ink);flex:1 1 9em;min-width:0;overflow-wrap:anywhere}
+
+/* v151 モリタン Reading | Writing switch + Writing (reverse) card */
+.mtmode{align-self:flex-start;margin:6px 0 2px}
+.mtmode button{font-size:.8em;padding:4px 14px;min-height:30px}
+.mtmode button.on{color:var(--accent)}
+.dkrow.wtl{font-size:.72em;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);justify-content:flex-start;min-height:22px}
+.dkw.wtr{font-weight:600;letter-spacing:.02em}
+.wtmean{margin:2px 0 0;text-align:center;color:var(--mut);font-size:.98em;line-height:1.4;overflow-wrap:anywhere}
+.dkw.wtans{font-size:max(2.4rem,min(5.2rem,calc(86vw / var(--n,3))))}
+.wtread{margin:2px 0 0;text-align:center;color:var(--mut);font-size:1.05em}
+.wtread .wtmean2{margin-left:10px;font-family:inherit;font-size:.9em}
+.wtw{color:var(--accent);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+.wtm{color:var(--mut)}

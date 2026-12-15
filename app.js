@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v150';
+const APP_VERSION='v151';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -123,7 +123,7 @@ function progress(){
   ${paceHTML()}
   ${srsStatsHTML()}
   <button class="btn danger" id="reset">Reset all progress</button>`;
-  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','qLast','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew','moriPos'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
+  $('#reset').onclick=()=>{if(confirm('Reset ALL quiz, word, kanji and streak progress? This cannot be undone.')){['missed','stats','qAtt','qLast','vocabStatus','catStats','daily','kanjiViewed','last','srs','srsNew','srsLog','srsPri','srsNote','mnemo','bm','simDone','simNew','moriPos','srsW','moriPosW'].forEach(k=>localStorage.removeItem('n1_'+k));progress()}};
   wireBackup();
   if($('#pw'))$('#pw').onclick=()=>{const o=store.get('quizOpts',{});nav('quiz/play',()=>start(shuffle(Q.filter(q=>secOf(q)===weak.c)),{...o,cat:weak.c},false))};
 }
@@ -722,8 +722,8 @@ let DKG=null,DKK=null;
 function dkSample(v){if(!v)return null;
   for(const i of v.source_question_ids||[]){const q=QBY[i];if(q&&q.audio&&q.complete_sentence&&q.complete_sentence.includes(v.word)){
     const hr=String(q.answer_word)===v.word&&q.complete_sentence_hl&&q.complete_sentence_hl_ruby;
-    return {html:hr?`${hr[0]}<mark class="hl">${hr[1]}</mark>${hr[2]}`:F(q,'complete_sentence'),en:q.complete_sentence_en||'',text:q.complete_sentence,audio:q.audio}}}
-  return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:'',exw:String(v.id)}:null}
+    return {html:hr?`${hr[0]}<mark class="hl">${hr[1]}</mark>${hr[2]}`:F(q,'complete_sentence'),en:q.complete_sentence_en||'',text:q.complete_sentence,audio:q.audio,ruby:hr?q.complete_sentence_hl_ruby.join(''):q.complete_sentence_ruby}}}
+  return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:'',exw:String(v.id),ruby:v.example_ja_ruby}:null}
 // Kanji Details: the existing kanji info (look-alikes, memory story, stroke order, readings) in a sheet; Back closes it (one step)
 function kdSheet(list,start){if(!list.length)return;let c=start&&list.includes(start)?start:list[0];
   const el=document.createElement('div');el.className='psheet kdsheet';el.setAttribute('role','dialog');el.setAttribute('aria-label','Kanji details');
@@ -740,15 +740,96 @@ function dkNote(key,done){const cur0=store.get('srsNote',{})[key]||'';
   el.addEventListener('click',e=>{if(e.target.closest('.psbg,.psx')){close();return}const b=e.target.closest('[data-a]');if(!b)return;
     if(b.dataset.a!=='c'){const n=store.get('srsNote',{}),t=b.dataset.a==='s'?el.querySelector('textarea').value.trim():'';if(t)n[key]=t;else delete n[key];store.set('srsNote',n)}
     close();done()})}
+/* ---------- v151 モリタン Writing practice (reverse card: reading -> write the kanji on paper) ----------
+   Mode switch Reading | Writing in the モリタン decks (n1_moriMode). Writing uses its own SRS store n1_srsW and its own
+   Day bookmark n1_moriPosW, so Reading progress (n1_srs, Day-row counts, n1_moriPos) is untouched. Kana-only words are skipped.
+   The front shows the reading, the meaning and the sample sentence with the target word turned into its reading (mtWriteSent);
+   the target word's kanji never appear before reveal. */
+const mtHasK=w=>/[\u3400-\u9fff\uf900-\ufaff々〆]/.test(w||'');
+const mtEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function mtTok(ruby,text){const out=[];if(!ruby){if(text)out.push({t:'x',s:text});return out}
+  const re=/<ruby>(?:<rb>)?([\s\S]*?)(?:<\/rb>)?<rt>([\s\S]*?)<\/rt><\/ruby>/g;let p=0,m;
+  const plain=s=>s.replace(/<[^>]+>/g,'');
+  while((m=re.exec(ruby))){if(m.index>p){const s=plain(ruby.slice(p,m.index));if(s)out.push({t:'x',s})}out.push({t:'r',s:plain(m[1]),r:plain(m[2])});p=re.lastIndex}
+  if(p<ruby.length){const s=plain(ruby.slice(p));if(s)out.push({t:'x',s})}
+  if(text&&out.map(t=>t.s).join('')!==text)return [{t:'x',s:text}];
+  return out}
+function mtChars(T){const C=[];T.forEach((t,ti)=>{[...t.s].forEach((c,k)=>C.push({c,ti,k,t:t.t}))});return C}
+// core = headword minus leading お/ご, trailing な/の, trailing する-type る and trailing okurigana. read = the core's reading from the headword reading.
+function mtCore(word,ruby,reading){const T=mtTok(ruby,word);let W=mtChars(T).map(x=>Object.assign({},x));
+  let lead='';
+  if(W.length>1&&/[おご]/.test(W[0].c)){lead=W[0].c;W.shift()}
+  if(W.length>1&&/[なの]/.test(W[W.length-1].c)&&W.some(x=>mtHasK(x.c)))W.pop();
+  let suru='';const s=W.map(x=>x.c).join(''),mm=/(する|いたす|できる|なさる)$/.exec(s);
+  if(mm&&W.length>mm[1].length&&W.some(x=>mtHasK(x.c))){W=W.slice(0,W.length-mm[1].length);suru=mm[1]}
+  let oku=suru;
+  while(W.length>1&&W[W.length-1].t==='x'&&/[ぁ-んァ-ヶー]/.test(W[W.length-1].c)&&W.slice(0,-1).some(x=>mtHasK(x.c))){oku=W[W.length-1].c+oku;W.pop()}
+  const core=W.map(x=>x.c);
+  let r=(reading||'').split('/')[0].trim();
+  if(lead&&r[0]===lead)r=r.slice(1);
+  if(oku&&r.endsWith(oku))r=r.slice(0,-oku.length);
+  return {core,read:r}}
+function mtVariants(v){if(!/\//.test(v.word))return [{w:v.word,ruby:v.word_ruby,r:v.reading}];
+  const ws=v.word.split('/').map(s=>s.trim()),rs=(v.reading||'').split('/');return ws.map((w,i)=>({w,ruby:null,r:(rs[i]||rs[0]||'').trim()}))}
+function mtFindAll(C,pat){const res=[];if(!pat.length)return res;
+  for(let i=0;i+pat.length<=C.length;i++){let ok=true;for(let j=0;j<pat.length;j++)if(C[i+j].c!==pat[j]){ok=false;break}
+    if(ok){res.push([i,i+pat.length]);i+=pat.length-1}}
+  return res}
+const mtW=(s,cls)=>'<span class="'+cls+'">'+mtEsc(s)+'</span>';
+function mtPiece(t){if(t.t!=='r')return mtEsc(t.s);return '<ruby><rb>'+mtEsc(t.s)+'</rb><rt>'+mtEsc(t.r)+'</rt></ruby>'}
+// core reading with inner kana kept as plain text (長い目で見る -> なが + い + め + で + み)
+function mtCoreHTML(CI){const cs=CI.core,r=CI.read;let out='',pos=0,run='';
+  const flush=()=>{if(run){out+=mtW(run,'wtw');run=''}};
+  for(let i=0;i<cs.length;i++){const c=cs[i];
+    if(!mtHasK(c)){const j=r.indexOf(c,pos);if(j<0)return mtW(r,'wtw');run+=r.slice(pos,j);flush();out+=mtEsc(c);pos=j+1}}
+  run+=r.slice(pos);flush();return out}
+function mtWriteSent(text,ruby,v,form){const T=mtTok(ruby,text);if(!T.length)return null;const C=mtChars(T);
+  const vars=mtVariants(v);let spans=[],CI=null;
+  for(const vr of vars){const c=mtCore(vr.w,vr.ruby,vr.r);if(!c.core.some(mtHasK))continue;const f=mtFindAll(C,c.core);if(f.length){spans=f;CI=c;break}}
+  const disp=form||v.word;
+  const tk=new Set([...disp,...v.word].filter(ch=>mtHasK(ch)&&ch!=='々'));
+  const mark=new Array(C.length).fill(0);spans.forEach(([a,b])=>{for(let i=a;i<b;i++)mark[i]=mtHasK(C[i].c)?1:3});
+  let masked=0;C.forEach((x,i)=>{if(!mark[i]&&tk.has(x.c)){mark[i]=2;masked++}});
+  if(!spans.length&&!masked){if(!C.some(x=>tk.has(x.c)))return {html:T.map(mtPiece).join(''),mode:'kana'};return null}
+  const coreR=CI?CI.read:'';
+  const tStart=[];{let c=0;T.forEach(t=>{tStart.push(c);c+=[...t.s].length})}
+  const spanInfo=spans.map(([a,b])=>{const ta=C[a].ti,tb=C[b-1].ti;let exact=true;
+    for(let i=tStart[ta];i<tStart[tb]+[...T[tb].s].length;i++)if(mark[i]!==1&&mark[i]!==3)exact=false;
+    return {a,b,ta,tb,exact}});
+  const done=new Set();let o='';
+  for(let ti=0;ti<T.length;ti++){const t=T[ti],n=[...t.s].length,st=tStart[ti];
+    const sp=spanInfo.find(s=>ti>=s.ta&&ti<=s.tb);
+    if(sp&&sp.exact&&coreR){if(!done.has(sp)){done.add(sp);o+=mtCoreHTML(CI)}continue}
+    const cs=[];for(let k=0;k<n;k++)cs.push(mark[st+k]);
+    if(cs.every(c=>c===0)){o+=mtPiece(t);continue}
+    if(cs.some(c=>c===1)&&t.t==='r'&&cs.some(c=>c===0)){o+=mtW(t.r,'wtw');continue}  // target inside a compound ruby (対策): show the compound reading
+    if(cs.every(c=>c===1||c===3)){o+=t.t==='r'?mtW(t.r,'wtw'):mtHasK(t.s)?mtW(coreR,'wtw'):mtEsc(t.s);continue}
+    if(cs.some(c=>c===2)&&t.t==='r'){o+=(cs.some(c=>c===1)?'<span class="wtw">':'')+mtEsc(t.r)+(cs.some(c=>c===1)?'</span>':'');continue}
+    [...t.s].forEach((ch,k)=>{o+=cs[k]===2?'<span class="wtm">◯</span>':mtEsc(ch)})}
+  return {html:o,masked,n:spans.length}}
+const mtWritable=x=>!!x&&hasKanji(x.word);
+const moriMode=()=>store.get('moriMode','r')==='w'?'w':'r';
+const srsWDB=()=>store.get('srsW',{});
+function cardGradeW(key,g){const db=srsWDB();db[key]=sched(db[key],g);store.set('srsW',db)}
+const moriPosW=d=>{const o=store.get('moriPosW',{});return (o.days&&o.days[d])||null};
+function moriSaveW(d,i,id){const o=store.get('moriPosW',{});o.days=o.days||{};o.days[d]={i,id};o.t=Date.now();store.set('moriPosW',o)}
+function dkOrderW(src){const db=srsWDB(),a=[],b=[];for(const x of src)(srsRested(db,{},'w'+x.id,null)?b:a).push(x);
+  b.sort((p,q)=>srsLs(db,'w'+p.id)-srsLs(db,'w'+q.id));return [...shuffle(a),...b]}
+const mtMaskMean=(m,a,b)=>{const tk=new Set([...a,...b].filter(mtHasK));return [...String(m||'')].map(c=>tk.has(c)?'◯':esc(c)).join('')};
+const mtKata=s=>String(s||'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+let MTKEEP=null;  // {k,mode,rnd} kept across a Reading/Writing switch (same history entry)
+
 function deck(kind,focus,mt){
-  const isV=kind==='vocab',src=mt?mt.list:isV?V:K,okey=mt?(mt.d?'mt'+mt.d:'mtR'):kind,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===okey?DECKS[dkk]:null;
-  const kOf=x=>isV?'w'+x.id:'k'+x.kanji,poolNow=()=>{const db=srsDB(),st=store.get('vocabStatus',{});return src.filter(x=>!srsRested(db,st,kOf(x),isV?x.id:null))};
+  const isV=kind==='vocab',WM=!!mt&&moriMode()==='w',src0=mt?mt.list:isV?V:K,src=WM?src0.filter(mtWritable):src0,okey=mt?(mt.d?'mt'+mt.d:'mtR')+(WM?'w':''):kind,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===okey?DECKS[dkk]:null;
+  const keep=mt&&MTKEEP&&MTKEEP.k===dkk?MTKEEP:null;MTKEEP=null;
+  const kOf=x=>isV?'w'+x.id:'k'+x.kanji,poolNow=()=>{if(WM){const db=srsWDB();return src.filter(x=>!srsRested(db,{},kOf(x),null))}const db=srsDB(),st=store.get('vocabStatus',{});return src.filter(x=>!srsRested(db,st,kOf(x),isV?x.id:null))};
   let caught=false,rev=false;
   if(ent){const o=ent.o.map(i=>src[i]).filter(Boolean);if(mt||o.length===src.length)ORDER[okey]=o;if(mt){caught=!!ent.caught;rev=!!ent.rev}}
-  else if(mt){const a=poolNow();ORDER[okey]=mt.d?a:shuffle(a);caught=!a.length}
-  if(!ORDER[okey])ORDER[okey]=dkOrder(src,isV);let data=ORDER[okey];const mtBm=mt&&mt.d&&!ent?moriPos(mt.d):null,savedIdx=ent?ent.idx:mtBm?null:VS[cur]&&VS[cur].idx;
+  else if(mt){const a=poolNow();ORDER[okey]=mt.d||WM?a:shuffle(a);caught=!a.length}
+  if(!ORDER[okey])ORDER[okey]=WM?dkOrderW(src):dkOrder(src,isV);let data=ORDER[okey];const mtBm=mt&&mt.d&&!ent?(WM?moriPosW(mt.d):moriPos(mt.d)):null,savedIdx=ent?ent.idx:mtBm?null:VS[cur]&&VS[cur].idx;
   const pos=new Map(src.map((x,i)=>[x,i])),saveOrd=()=>{DECKS[dkk]={kind:okey,o:data.map(x=>pos.get(x)),idx:(DECKS[dkk]||{}).idx||0,bm:(DECKS[dkk]||{}).bm,rnd:!!rnd,caught:!!caught,rev:!!rev};const ks=Object.keys(DECKS);if(ks.length>30)delete DECKS[ks[0]]};
-  let filt=data,idx=0,rnd=!!(mt&&mt.d&&ent&&ent.rnd),mtLive=false,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
+  let filt=data,idx=0,rnd=!!(mt&&(mt.d||WM)&&ent&&ent.rnd),mtLive=false,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
+  if(keep&&!ent){rnd=!!keep.rnd&&!!mt.d||!!(keep.rnd&&WM);if(rnd){const a=poolNow();data=ORDER[okey]=shuffle(a.length?a:src);caught=false}}
   if(!ent||(!mt&&ent.o.length!==src.length))saveOrd();
   const keyOf=kOf,rv={r:0,m:0,on:0,kun:0,e:0,fu:0};
   app.innerHTML=`<div class="dk" id="dk">
@@ -760,6 +841,7 @@ function deck(kind,focus,mt){
     ${isV?'':levelBar(K)}
     <div class="dkchips">${isV?`<button type="button" class="dkchip${onlyUnknown?' on':''}" id="ou" aria-pressed="${onlyUnknown}">Not known</button>`:''}<button type="button" class="dkchip${bmOnly?' on':''}" id="bmf" aria-pressed="${bmOnly}">Saved</button><button type="button" class="dkchip" id="sh">Shuffle</button><a class="dkchip pri" href="#study/${isV?'words':'kanji'}">▶ Study</a></div>
     ${isV?'':seg(false)}<p class="cprog" id="cpg"></p></div>
+   ${mt?`<div class="mtmode sseg" id="mtmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>`:''}
    <div class="dkc" id="dc"></div>
    <div class="dktap" id="dktap"></div>
    <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
@@ -769,6 +851,22 @@ function deck(kind,focus,mt){
     filt=data.filter(x=>(isV||lvOk(x))&&match(x,t)&&(!onlyUnknown||st[x.id]!=='know')&&(!bmOnly||bm[keyOf(x)]));idx=Math.min(idx,Math.max(0,filt.length-1));render()}
   const vsKey=cur;
   const boxH=(b,label,val,cls='')=>`<div class="tbox${rv[b]?' open':''}${cls?' '+cls:''}" role="button" tabindex="0" data-b="${b}" aria-expanded="${!!rv[b]}"><span class="tbl">${b==='e'?'':DKI.eye}<span>${label}</span></span><span class="tbv">${val}</span></div>`;
+  function wCardHTML(x){const s=dkSample(x),key=keyOf(x),note=store.get('srsNote',{})[key]||'',form=mt&&mt.form[x.id],word=form||x.word,shown=!!rv.w;
+    const rd=mtKata(x.reading),say=`<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(x.word)?x.reading:x.word)}" aria-label="Listen">${SPK_ICON}</button>`;
+    const head=`<div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s?s.text:'')}"${s&&s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>`;
+    if(!shown){let sent='';
+      if(s){const R=mtWriteSent(s.text,s.ruby,x,form);const tk=[...new Set([...word,...x.word].filter(mtHasK))];sent=R?R.html:esc(s.text).split('').map(c=>tk.includes(c)?'<span class="wtm">◯</span>':esc(c)).join('')}
+      return `<div class="dkrow wtl" aria-hidden="true" data-hw="${esc(word)}"></div>
+     <div class="dkw ja wtr" style="--n:${[...rd].length}">${esc(rd)}</div><div class="dkspk">${say}</div>
+     <p class="wtmean">${mtMaskMean(x.meaning_en,word,x.word)}</p>
+     ${s?`<section class="sxs wts${rv.fu?' fu':''}">${head}<p class="sxj ja">${sent}</p></section>`:''}`}
+    const kan=kOfW(x),n=[...word].length;
+    return `<div class="dkrow">${kan.length?'<button type="button" class="dkpill" id="dkd">Kanji Details</button>':''}</div>
+     <div class="dkw ja wtans" style="--n:${n}">${esc(word)}</div>
+     <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(x.meaning_en)}</span></p><div class="dkspk">${say}</div>
+     ${s?`<section class="sxs${rv.fu?' fu':''}">${head}
+      <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,x.word):''}</section>`:''}
+     ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function cardHTML(x){const kan=isV?kOfW(x):[x.kanji],s=dkSample(isV?x:sampleV(x.kanji)),key=keyOf(x),note=store.get('srsNote',{})[key]||'';
     const word=isV?(mt&&mt.form[x.id]||x.word):x.kanji,n=[...word].length;
     const say=isV?`<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(x.word)?x.reading:x.word)}" aria-label="Listen">${SPK_ICON}</button>`:`<button type="button" class="klisten spk dksay" data-k="${esc(x.kanji)}" aria-label="Listen to readings">${SPK_ICON}</button>`;
@@ -785,29 +883,30 @@ function deck(kind,focus,mt){
     if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
     VS[vsKey]=Object.assign(VS[vsKey]||{},{idx});if(DECKS[dkk])DECKS[dkk].idx=idx;
     const x=filt[idx],n=filt.length,tools=$('#dkt');
-    if(mtLive&&mt&&mt.d&&!rnd&&!rev&&!caught&&x&&filt.length===data.length)moriSave(mt.d,pos.get(x),x.id);
+    if(mtLive&&mt&&mt.d&&!rnd&&!rev&&!caught&&x&&filt.length===data.length)(WM?moriSaveW:moriSave)(mt.d,pos.get(x),x.id);
     $('#cnt').textContent=n?`${idx+1} / ${n}`:'0';$('#dkbar').style.width=n?`${(idx+1)*100/n}%`:'0';
     $('#cpg').innerHTML=cardProg(filt,isV,!isV&&store.get('kanjiLevel','all'));
     $('#dks').classList.toggle('act',!!($('#s').value.trim()||onlyUnknown||bmOnly||(!isV&&store.get('kanjiLevel','all')!=='all')));
     dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
-    if(!x){dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
-    const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0}
-    dc.innerHTML=cardHTML(x);
-    const st=srsDB()[key],bm=!!store.get('bm',{})[key],note=!!store.get('srsNote',{})[key];
+    if(!x){if(WM&&!src.length){dc.innerHTML=`<div class="mtcu" id="mtnow"><b>No kanji words</b><span>${mt.d?'Day '+mt.d:'モリタン'} has no words with kanji to write.</span></div>`;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
+    dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
+    const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0;rv.w=0}
+    dc.innerHTML=WM?wCardHTML(x):cardHTML(x);dc.classList.toggle('wmode',WM);
+    const st=(WM?srsWDB():srsDB())[key],bm=!!store.get('bm',{})[key],note=!!store.get('srsNote',{})[key];
     $('#dkb').setAttribute('aria-pressed',bm);$('#dkb').setAttribute('aria-label',bm?'Saved · tap to remove':'Save card');$('#dke').classList.toggle('act',note);
     $('#dkg').innerHTML=GBTNS.map(([g,l])=>`<button type="button" class="gbtn g${g}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('');
     if(!isV)markKanji(x.kanji)}
   const go=d=>{if(!filt.length)return;openAll=false;idx=(idx+d+filt.length)%filt.length;render()};
   const gradeNow=g=>{const x=filt[idx];if(busy||!x||!g)return;busy=true;
-    cardGrade(keyOf(x),g);if(window.__n1test)window.__n1test.lastDk=g;
-    if(isV){const st=vs();if(g>=3)st[x.id]='know';else if(g===1)st[x.id]='dont';store.set('vocabStatus',st)}
+    if(WM)cardGradeW(keyOf(x),g);else cardGrade(keyOf(x),g);if(window.__n1test)window.__n1test.lastDk=g;
+    if(isV&&!WM){const st=vs();if(g>=3)st[x.id]='know';else if(g===1)st[x.id]='dont';store.set('vocabStatus',st)}
     const next=()=>{busy=false;if(!document.body.contains(dc))return;if(isV&&onlyUnknown&&g>=3){openAll=false;apply()}else go(1)};
     if(!reduced()){dc.classList.add(g===1?'out-d':g===2?'out-r':'out-l');setTimeout(next,180)}else next()};
   DKG=gradeNow;
   DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
     if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
   const revealOrder=()=>isV?['r','m','e']:['on','kun','m','e'];
-  const revealNext=()=>{for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
+  const revealNext=()=>{if(WM){if(!filt[idx]||rv.w)return null;rv.w=1;rv.e=1;const y=dc.scrollTop;dc.innerHTML=wCardHTML(filt[idx]);dc.scrollTop=y;return 'w'}for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
   dc.addEventListener('click',e=>{
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);return}
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);return}
@@ -819,13 +918,14 @@ function deck(kind,focus,mt){
     revealNext()});
   dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
   $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
+  if($('#mtmode'))$('#mtmode').onclick=e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===moriMode())return;store.set('moriMode',b.dataset.m);MTKEEP={k:dkk,rnd:!!rnd};saveOrd();deck(kind,null,mt)};
   $('#dkx').onclick=goBack;$('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);
   $('#dks').onclick=()=>{const t=$('#dkt');t.hidden=!t.hidden;$('#dks').setAttribute('aria-expanded',!t.hidden)};
   $('#dke').onclick=()=>{const x=filt[idx];if(x)dkNote(keyOf(x),render)};
   $('#dkb').onclick=()=>{const x=filt[idx];if(!x)return;const bm=store.get('bm',{}),k=keyOf(x);if(bm[k])delete bm[k];else bm[k]=1;store.set('bm',bm);if(bmOnly&&!bm[k])apply();else render()};
-  const reviewAnyway=()=>{const db=srsDB();caught=false;rev=true;rnd=false;data=ORDER[okey]=src.slice().sort((p,q)=>srsLs(db,kOf(p))-srsLs(db,kOf(q)));saveOrd();idx=0;openAll=false;syncRnd();apply()};
+  const reviewAnyway=()=>{const db=WM?srsWDB():srsDB();caught=false;rev=true;rnd=false;data=ORDER[okey]=src.slice().sort((p,q)=>srsLs(db,kOf(p))-srsLs(db,kOf(q)));saveOrd();idx=0;openAll=false;syncRnd();apply()};
   const syncRnd=()=>{const b=$('#dkrnd');if(!b)return;b.setAttribute('aria-pressed',rnd);b.classList.toggle('act',rnd);b.setAttribute('aria-label',rnd?'Random order · tap for book order':'Book order · tap for random')};
-  if($('#dkrnd'))$('#dkrnd').onclick=()=>{rnd=!rnd;rev=false;const a=poolNow();if(rnd){data=ORDER[okey]=shuffle(a.length?a:src);idx=0;caught=false}else{data=ORDER[okey]=a;caught=!a.length;const b=moriPos(mt.d);let j=b?data.findIndex(x=>x.id===b.id):-1;if(j<0&&b)j=data.findIndex(x=>pos.get(x)>b.i);idx=j>=0?j:0}saveOrd();DECKS[dkk].bm=bmOnly;openAll=false;syncRnd();apply()};
+  if($('#dkrnd'))$('#dkrnd').onclick=()=>{rnd=!rnd;rev=false;const a=poolNow();if(rnd){data=ORDER[okey]=shuffle(a.length?a:src);idx=0;caught=false}else{data=ORDER[okey]=a;caught=!a.length;const b=(WM?moriPosW:moriPos)(mt.d);let j=b?data.findIndex(x=>x.id===b.id):-1;if(j<0&&b)j=data.findIndex(x=>pos.get(x)>b.i);idx=j>=0?j:0}saveOrd();DECKS[dkk].bm=bmOnly;openAll=false;syncRnd();apply()};
   $('#bmf').onclick=()=>{bmOnly=!bmOnly;if(DECKS[dkk])DECKS[dkk].bm=bmOnly;$('#bmf').classList.toggle('on',bmOnly);$('#bmf').setAttribute('aria-pressed',bmOnly);idx=0;openAll=false;apply()};
   $('#sh').onclick=()=>{if(mt&&mt.d){rnd=true;rev=false;syncRnd()}if(mt){const a=poolNow();data=ORDER[okey]=shuffle(a.length?a:src);caught=false}else data=ORDER[okey]=dkOrder(src,isV);saveOrd();DECKS[dkk].bm=bmOnly;idx=0;openAll=false;apply()};$('#s').oninput=()=>{idx=0;openAll=false;apply()};
   if(isV){$('#ou').onclick=()=>{onlyUnknown=!onlyUnknown;const b=$('#ou');b.classList.toggle('on',onlyUnknown);b.setAttribute('aria-pressed',onlyUnknown);store.set('wordsFilter',onlyUnknown);idx=0;openAll=false;apply()}}
@@ -1354,11 +1454,11 @@ function bkMergeVal(a,b){if(a===undefined)return b;if(b===undefined)return a;
   if(bkRec(a)&&bkRec(b))return bkW(b)>bkW(a)||(bkW(b)===bkW(a)&&(b.d||0)>(a.d||0))?b:a;
   if(bkIsObj(a)&&bkIsObj(b)){const o={...a};for(const k in b)o[k]=bkMergeVal(a[k],b[k]);return o}
   return a}
-const BK_KEEP=new Set(['n1_theme','n1_ts','n1_furigana','n1_focus','n1_schema']);
+const BK_KEEP=new Set(['n1_moriMode','n1_theme','n1_ts','n1_furigana','n1_focus','n1_schema']);
 function bkApply(j,mode){const d=j.data;
   if(mode==='replace'){Object.keys(localStorage).filter(k=>k.startsWith('n1_')).forEach(k=>localStorage.removeItem(k));for(const k in d)if(k.startsWith('n1_'))localStorage.setItem(k,d[k]);return}
   for(const k in d){if(!k.startsWith('n1_'))continue;const cur=localStorage.getItem(k);if(cur==null){localStorage.setItem(k,d[k]);continue}if(BK_KEEP.has(k))continue;
-    if(k==='n1_moriPos'){try{if((JSON.parse(d[k]).t||0)>(JSON.parse(cur).t||0))localStorage.setItem(k,d[k])}catch(e){}continue}
+    if(k==='n1_moriPos'||k==='n1_moriPosW'){try{if((JSON.parse(d[k]).t||0)>(JSON.parse(cur).t||0))localStorage.setItem(k,d[k])}catch(e){}continue}
     if(k==='n1_qLast'){try{const a=JSON.parse(cur),b=JSON.parse(d[k]),o={...a};for(const i in b)if(!o[i]||(b[i][0]||0)>(o[i][0]||0))o[i]=b[i];localStorage.setItem(k,JSON.stringify(o))}catch(e){}continue}
     try{localStorage.setItem(k,JSON.stringify(bkMergeVal(JSON.parse(cur),JSON.parse(d[k]))))}catch(e){}}}
 function bkImportFile(f){if(!f)return;f.text().then(t=>{const r=bkParse(t);if(!r.ok){alert(r.err);return}bkConfirm(r)})}
