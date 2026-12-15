@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v149';
+const APP_VERSION='v150';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -779,7 +779,7 @@ function deck(kind,focus,mt){
      <div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
      <div class="dkboxes">${boxes}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>
-      <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm'):''}</section>`:''}
+      <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,isV?x.word:''):''}</section>`:''}
      ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function render(){
     if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
@@ -812,10 +812,10 @@ function deck(kind,focus,mt){
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);return}
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);return}
     if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}
-    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa'))return});
+    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.kwl'))return});
   const tap=$('#dktap');
   if(tap)tap.addEventListener('click',e=>{
-    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.gbtn,#dkg'))return;
+    if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.gbtn,#dkg,.kwl'))return;
     revealNext()});
   dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
   $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
@@ -921,7 +921,7 @@ function mqPaint(keep){const M=MQ,y=window.scrollY,d=M.d,tot=M.q.length,id=M.q[M
       a=`<section class="mqa"><div class="mqah"><b class="ja mqaw">${esc(form)}</b>${hasKanji(v.word)?`<span class="ja mqar">${esc(v.reading)}</span>`:''}<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(v.word)?v.reading:v.word)}" aria-label="Listen to word">${SPK_ICON}</button></div>
        <p class="mqam">${esc(v.meaning_en)}</p>
        ${s?`<section class="sxs" id="mqsx"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu" id="mqsfu" aria-pressed="false" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen to sentence">${SPK_ICON}</button></span></div>
-        <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?`<div class="tbox sm" role="button" tabindex="0" id="mqen" aria-expanded="false"><span class="tbl">${DKI.eye}<span>Tap to reveal</span></span><span class="tbv">${esc(s.en)}</span></div>`:''}</section>`:''}</section>`}
+        <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?`<div class="tbox sm" role="button" tabindex="0" id="mqen" aria-expanded="false"><span class="tbl">${DKI.eye}<span>Tap to reveal</span></span><span class="tbv">${esc(s.en)}</span></div>${kwSlot(s.text,v.word)}`:''}</section>`:''}</section>`}
     body=`<div class="mqc">${fu}${q}</div>${chs}${a}${ans?`<div class="nextbar"><button type="button" class="btn primary big full" id="mqnx">Next →</button></div>`:''}`}
   app.innerHTML=`<div class="mq${M.fu?' fu':''}" data-mode="${M.mode}">${top}${body}</div>`;
   const $q=s=>app.querySelector(s);
@@ -1395,7 +1395,17 @@ const loadJS=(src,key)=>new Promise((ok,no)=>{if(window[key])return ok(window[ke
 /* v148: vocabulary example sentences become tap-a-word (same .w[data-g] spans + glossary sheet as everywhere else).
    The tappable html lives in exw.js (lazy, cached by the SW); elements carry data-exw=<vocab id | sentence> and are swapped in place, so there is no layout change. */
 let exwP=null;const loadEXW=()=>exwP||(exwP=loadJS('exw.js?v='+APP_VERSION.slice(1),'EXW').catch(e=>{exwP=null;throw e}));
-let exwQ=0;function exwUp(){exwQ=0;if(!document.querySelector('[data-exw]'))return;
+/* v150: Key words under the revealed English of SAMPLE SENTENCE cards (Words / Kanji / モリタン decks, Quick Quiz answer card).
+   Data in kw.js (lazy, built by tools/build_keywords.py): KWW=[word, reading, meaning], KW={sentence: [ids]}. The slot sits right after the
+   reveal box and CSS hides it until that box is .open, so nothing shows before reveal. The card's own headword is left out. */
+function kwSlot(t,hw){return `<div class="kwl" data-kw="${esc(t)}" data-hw="${esc(hw||'')}" aria-label="Key words"></div>`}
+let kwP=null;const loadKW=()=>kwP||(kwP=loadJS('kw.js?v='+APP_VERSION.slice(1),'KW').catch(e=>{kwP=null;throw e}));
+function kwHTML(t,hw){const ids=window.KW&&window.KW[t];if(!ids)return '';const it=ids.map(i=>window.KWW[i]).filter(x=>x&&x[0]!==hw&&x[0].replace(/^〜/,'')!==hw);if(!it.length)return '';
+  return `<div class="kwh">Key words</div><ul>${it.map(([w,r,g])=>`<li><span class="kww ja">${esc(w)}</span>${r?`<span class="kwr ja">${esc(r)}</span>`:''}<span class="kwg">${esc(g)}</span></li>`).join('')}</ul>`}
+function kwUp(){const els=[...document.querySelectorAll('.kwl[data-kw]')];if(!els.length)return;
+  const go=()=>els.forEach(el=>{if(!el.hasAttribute('data-kw'))return;const t=el.getAttribute('data-kw'),hw=el.getAttribute('data-hw');el.removeAttribute('data-kw');const h=kwHTML(t,hw);if(h)el.innerHTML=h;else el.classList.add('none')});
+  if(window.KW)go();else loadKW().then(go).catch(()=>{})}
+let exwQ=0;function exwUp(){exwQ=0;kwUp();if(!document.querySelector('[data-exw]'))return;
   const go=()=>document.querySelectorAll('[data-exw]').forEach(el=>{const h=window.EXW[el.getAttribute('data-exw')];el.removeAttribute('data-exw');if(h)el.innerHTML=h});
   if(window.EXW)go();else loadEXW().then(go).catch(()=>{})}
 if(typeof window!=='undefined'&&window.MutationObserver)new MutationObserver(()=>{if(!exwQ){exwQ=1;requestAnimationFrame(exwUp)}}).observe(document.body,{childList:true,subtree:true});

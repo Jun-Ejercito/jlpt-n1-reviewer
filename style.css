@@ -1488,3 +1488,14 @@ mark.mqfill{background:none;color:var(--ok);font-weight:700;border-bottom:2px so
 .mtcu b{font-size:1.25em}.mtcu span{color:var(--mut)}.mtcu .btn{margin-top:8px}
 .dkbar:has(.dkq) .dkt{position:static;transform:none;flex:1;min-width:0;margin:0 4px;text-align:left;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
 .dkbar:has(.dkq) .dki{flex:none;align-items:center}
+
+/* v150: Key words list under the revealed sample-sentence English (hidden until the reveal box is open) */
+.kwl{margin:0;padding:6px 2px 0;border-top:1px solid var(--line);text-align:left}
+.tbox:not(.open)+.kwl,.kwl:empty,.kwl.none{display:none}
+.kwh{font-size:.68em;font-weight:600;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:0 0 2px}
+.kwl ul{list-style:none;margin:0;padding:0}
+.kwl li{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:.86em;line-height:1.45}
+.kwl li:last-child{border-bottom:0}
+.kww{font-weight:700;color:var(--accent);font-size:1.06em}
+.kwr{font-size:.8em;color:var(--mut)}
+.kwg{color:var(--ink);flex:1 1 9em;min-width:0;overflow-wrap:anywhere}
