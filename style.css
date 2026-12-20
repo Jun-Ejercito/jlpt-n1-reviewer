@@ -1606,3 +1606,46 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 .dkscroll>#dc{flex:0 0 auto;overflow:visible}
 .dkscroll>.wpad{flex:0 0 auto}
 .wpad .wpadcv,.dkscroll .wpad .wpadcv{height:356px!important}
+
+/* ===== v160: simplified Quiz answer breakdown (Other choices card, sentence + Tip & Example card, Teacher row) ===== */
+.fb .others{margin:12px 0 0;padding:11px 14px 8px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--bg2) 50%,var(--card))}
+.fb .others>.lbl{display:block;margin:0 0 4px;font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.fb .others .orow{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);gap:8px}
+.fb .others .orow:last-child{border-bottom:0;padding-bottom:4px}
+.fb .others .orow.yours{margin:4px -6px;padding:8px 6px;border-bottom:0}
+.fb .others .oex{display:block;margin:4px 0 0;padding:0;border:0;background:transparent;border-radius:0}
+.fb .others .oex .rei{display:none}
+.fb .others .oex>div{min-width:0}
+.fb .oex .ja,.fb .ex.tight .ja{position:relative;display:block;padding-right:38px;line-height:1.6}
+.fb .asent .sent{position:relative;display:block;padding-right:40px}
+html.nofuri .fb .asent .sent{line-height:1.5}
+html:not(.nofuri) .fb .asent .sent{line-height:1.95}
+.fb .oex .ja>.say.spk,.fb .ex.tight .ja>.say.spk,.fb .asent .sent>.say.spk{position:absolute;right:0;top:-2px;margin:0}
+.fb .oex .oen{line-height:1.4;margin-top:1px}
+/* sentence + Tip & Example: one clean card built from the consecutive blocks */
+.fb .asent,.fb .tip,.fb .ex.tight,.fb .anote{margin:0;background:color-mix(in srgb,var(--bg2) 50%,var(--card));border-left:1px solid var(--line);border-right:1px solid var(--line);padding-left:14px;padding-right:14px}
+.fb .asent{margin-top:12px;padding-top:12px;padding-bottom:2px;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
+.fb .asent .en{margin:4px 0 0;line-height:1.45}
+.fb .tip,.fb .anote.tipnote{margin-top:0;padding:8px 11px;margin-left:14px;margin-right:14px;border-left:3px solid var(--accent);border-right:0;border-radius:10px;background:var(--accent-soft);font-size:.88em;line-height:1.5;color:var(--ink)}
+.fb .asent+.tip,.fb .asent+.anote.tipnote{margin-top:11px}
+.fb .tip b,.fb .anote.tipnote b.tl{color:var(--accent);font-weight:600;margin-right:6px}
+.fb>.tip,.fb>.anote.tipnote{border-top:0;border-bottom:0}
+.fb .ex.tight{padding-top:10px;padding-bottom:2px}
+.fb .ex.tight>.lbl{display:block;margin:0 0 4px;font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.fb .tip+.ex.tight,.fb .anote.tipnote+.ex.tight{margin-top:10px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.fb .anote:not(.tipnote){padding-top:8px;padding-bottom:2px;font-size:.88em;color:var(--mut);line-height:1.5}
+/* close the card at its last block */
+.fb .asent:not(:has(+ .tip, + .anote, + .ex)),.fb .tip:not(:has(+ .ex, + .anote)),.fb .ex.tight:not(:has(+ .anote)),.fb .anote{padding-bottom:12px;border-bottom:1px solid var(--line);border-radius:0 0 14px 14px}
+.fb .tip:not(:has(+ .ex, + .anote)),.fb .anote.tipnote:not(:has(+ .ex)){padding-bottom:8px;border-bottom:0;border-radius:10px;margin-bottom:12px;position:relative}
+/* no sentence (読解 etc.): Example starts the card */
+.fb .others+.ex.tight,.fb .choices+.ex.tight,.fb .others+.tip,.fb .choices+.tip{margin-top:12px;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
+.fb .others+.ex.tight,.fb .choices+.ex.tight{padding-top:12px}
+/* Teacher row: play pill + Transcript pill side by side */
+.fb .tch{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.fb .tch .ttr{margin-top:0}
+.fb .tch .ttr[open]{flex-basis:100%}
+.fb .tch .ttr summary{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border:1px solid var(--line);border-radius:999px;opacity:.85;list-style:none;line-height:1.4}
+.fb .tch .ttr summary::-webkit-details-marker{display:none}
+.fb .tch .ttr summary::before{content:'▸';font-size:.9em}
+.fb .tch .ttr[open] summary::before{content:'▾'}
+.fb .tch .ttr .ttx{margin-top:8px}

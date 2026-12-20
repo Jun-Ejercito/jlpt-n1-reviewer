@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v159';
+const APP_VERSION='v160';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -293,10 +293,11 @@ function ansSplit(q){const ex=q.explain,raw=String(ex?ex.answer_note:q.explanati
   let t=raw;const ws=[q.answer_word,q.choices[q.answer]].filter(Boolean).map(String).sort((a,b)=>b.length-a.length);
   for(const w of ws){const m=t.match(new RegExp('^'+E(w)+'な?\\s*(?:[（(][^)）]{0,30}[)）])?\\s*(?:means\\b|[:：—–=]|is\\b)?\\s*'));if(m&&m[0].trim().length>w.length-1&&t.length>m[0].length){t=t.slice(m[0].length);break}}
   if(t===raw)t=stripW(raw,q.answer_word)||raw;
-  const sents=t.match(/[^.。!?]+(?:[.。!?](?=\s|$)|$)\s*/g)||[t],first=(sents[0]||'').trim(),rest=sents.slice(1).join('').trim();
+  const sents=t.match(/(?:[^.。!?]|[.。!?](?!\s|$))+(?:[.。!?]+(?=\s|$)|$)\s*/g)||[t]  /* v160: don't split at okurigana dots like つ.ぐ */,first=(sents[0]||'').trim(),rest=sents.slice(1).join('').trim();
   let mean='',key=first;const stripped=t!==raw;
   if(stripped&&!isOrderQ(q)&&secOf(q)!=='読解'){const c=first.match(/^([^:;：]{1,70}?)\s*[:;：]\s*(.+)$/);if(c){mean=c[1];key=c[2]}else if(first.length<=60&&!/[\u3040-\u9fff]/.test(first.replace(/\([^)]*\)/g,''))){mean=first.replace(/[.。]\s*$/,'');key=''}}
-  if(!key&&rest){const s2=rest.match(/^[^.。]+[.。]?/)[0];key=s2;return{mean,key,rest:rest.slice(s2.length).trim()}}
+  if(!key&&rest){const s2=(rest.match(/^.+?[.。!?](?=\s|$)/)||[rest])[0];key=s2;  // v160: keep おごそ.か / つ.ぐ together
+  return{mean,key,rest:rest.slice(s2.length).trim()}}
   return{mean,key,rest}}
 function otherItems(q){const keys=corder(q).filter(ck=>String(ck)!==String(q.answer)),fromEx={};
   (q.explain&&q.explain.others||[]).forEach(o=>fromEx[String(o.key)]=o);
@@ -326,9 +327,9 @@ function fbHTML(q,k,ok,sent){const ex=q.explain,A=ansSplit(q),ord=isOrderQ(q),rd
   <div class="fbch"></div>
   ${others}
   ${asent}
-  ${ex&&ex.tip?`<p class="tip">💡 <b>Tip</b> ${furiText(rmap(q,ex.tip))}</p>`:''}
-  ${q.example_ja?`<div class="ex tight"><span class="lbl">Example 例文</span><div class="ja">${F(q,'example_ja')}</div><div class="mut sm">${esc(q.example_en)}</div></div>`:''}
-  ${A.rest?`<p class="anote">${furiText(rmap(q,A.rest))}</p>`:''}
+  ${ex&&ex.tip?`<p class="tip"><b>Tip</b> ${furiText(rmap(q,ex.tip))}</p>`:(A.rest?`<p class="anote tipnote"><b class="tl">Tip</b> ${furiText(rmap(q,A.rest))}</p>`:'')}
+  ${q.example_ja?`<div class="ex tight"><span class="lbl">Example</span><div class="ja">${F(q,'example_ja')}</div><div class="mut sm">${esc(q.example_en)}</div></div>`:''}
+  ${ex&&ex.tip&&A.rest?`<p class="anote">${furiText(rmap(q,A.rest))}</p>`:''}
   ${q.teacher?teacherHTML(q,ok?null:k):''}</div>`}
 function renderAnswered(j,anim){
   const q=S.list[S.i+j],k=S.ans[j],ok=k===String(q.answer),box=$('#gq'+j),[st,n]=S.steps[S.si];
@@ -412,7 +413,7 @@ const fuBtn=()=>`<button class="aa fubtn" type="button" aria-pressed="${furiOn}"
 let TCH=null;
 function fmtT(t){t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function teacherHTML(q,wk){const t=q.teacher,W=wk&&t.w&&t.w[wk],D0=W?W[1]:0,DT=D0+t.duration;return `<div class="tch" data-q="${q.id}"><div class="tpill"><button class="tpb" aria-label="Play teacher explanation">▶</button><span class="tlb">${W?'For your answer, then the explanation':'Teacher explains'}</span><span class="tbar"><i></i>${(W?[{start:0}]:[]).concat((t.chapters||[]).slice(1)).map(c=>`<b style="left:${(100*(c.start+D0)/DT).toFixed(2)}%"></b>`).join('')}</span><span class="ttm">${fmtT(DT)}</span></div>
-  <details class="ttr"><summary>Transcript${t.credit?` <span class="tcr">· ${esc(t.credit)}</span>`:''}</summary>${trHTML(q,wk)}</details></div>`}
+  <details class="ttr"><summary>Transcript</summary>${trHTML(q,wk)}</details></div>`}
 // v73: transcripts live in teacher.js (lazy); chapter blocks are filled on first open
 // v82: topic label = the choice itself (kanji + reading) with a subtle ✓ / ✗
 function tkLabel(q,ci,title){const ks=Object.keys(q.choices),wr=ks.filter(k=>k!==String(q.answer)),ch=q.teacher.chapters||[];
