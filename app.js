@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v162';
+const APP_VERSION='v163';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -577,9 +577,14 @@ function stileHTML(g){
 function similarView(){const st=VS[cur]||{};simSync();
   if(!SIMO[NAV.k])SIMO[NAV.k]=simShuffleAll();else SIMO[NAV.k]=simPartition(SIMO[NAV.k]);saveSimo();
   let sf=st.sf||'all';
+  const simAll=simAllItems();
+  const simModeCard=()=>{const W=simMode()==='w',kn=simKnownCount(simAll,W),tot=simAll.length;
+    return `<div class="simpcard" id="simpcard"><div class="simptop"><b>Practice Look-alike Kanji</b><span class="mut sm" id="simkn">Known ${kn} / ${tot}</span></div><div class="simpb"><i id="simpbar" style="width:${pct(kn,tot)}%"></i></div><div class="simprow"><div class="sseg" id="simmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${W?'':'on'}" aria-pressed="${!W}">Reading</button><button type="button" data-m="w" class="${W?'on':''}" aria-pressed="${W}">Writing</button></div><a class="btn sm primary simgo" id="simstart" href="#simdeck">Start Practice</a></div></div>`};
   app.innerHTML=`<div class="ph"><h1 class="pt">Look-alike 似た漢字</h1>${seg('sim')}</div>
+  ${simModeCard()}
   <div class="search"><input type="search" id="s" placeholder="Search kanji or meaning…" value="${esc(st.q||'')}"><span class="mut sm" id="cnt"></span></div><div class="sgbar"><div class="sgfilt" role="tablist" aria-label="Filter groups">${[['all','All'],['todo','To do'],['done','Done']].map(([k,l])=>`<button type="button" class="dkchip${sf===k?' on':''}" data-sf="${k}" aria-pressed="${sf===k}">${l}</button>`).join('')}</div><button class="btn sm ghost" id="ssh" aria-label="Shuffle order">↻ Shuffle</button></div><div id="sl" class="sgrid"></div>`;
   $('#tg').onclick=()=>{store.set('kanjiMode','grid');location.hash='kanji'};$('#tc').onclick=()=>{store.set('kanjiMode','cards');location.hash='kanjicards'};
+  const smEl=$('#simmode');if(smEl)smEl.onclick=e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===simMode())return;store.set('simMode',b.dataset.m);const W=b.dataset.m==='w',kn=simKnownCount(simAll,W),tot=simAll.length;smEl.querySelectorAll('button[data-m]').forEach(x=>{const on=x.dataset.m===b.dataset.m;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});$('#simkn').textContent=`Known ${kn} / ${tot}`;$('#simpbar').style.width=pct(kn,tot)+'%'};
   const draw=()=>{const t=$('#s').value.trim().toLowerCase(),ord=SIMO[NAV.k],by=Object.fromEntries(SIM.map(g=>[g.id,g]));
     let f=ord.map(i=>by[i]).filter(Boolean).filter(g=>!t||[g.shared_part||'',g.shared_label||'',g.part_meaning||'',g.part_expect||'',g.difference,...g.members.flatMap(m=>[m.kanji,m.meaning_en,m.sample.word,m.sample.reading,...m.onyomi,...m.kunyomi])].join(' ').toLowerCase().includes(t));
     if(sf==='todo')f=f.filter(g=>!simIsDone(g));else if(sf==='done')f=f.filter(g=>simIsDone(g));
@@ -654,6 +659,7 @@ function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app
   const note=diffMark(g,D),sound=simSoundLine(g);
   app.innerHTML=`<div class="sgd">
    <div class="sgh"><span class="sgp ja">${esc(tile)}</span><div class="sgt">${lab}${g.part_meaning?`${lab?' ':''}<span class="mut">${lab?'· ':''}${esc(g.part_meaning)}</span>`:''}</div><button type="button" class="btn sm ghost sgdb${done?' on':''}" id="sgdone" aria-pressed="${done}">${done?'✓ Done':'Mark done'}</button></div>
+   <div class="simprow sgprac"><div class="sseg" id="simmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${simMode()==='w'?'':'on'}" aria-pressed="${simMode()!=='w'}">Reading</button><button type="button" data-m="w" class="${simMode()==='w'?'on':''}" aria-pressed="${simMode()==='w'}">Writing</button></div><a class="btn sm primary simgo" id="sggo" href="#simdeck/${g.id}">Practice this group (${g.members.length})</a></div>
    <div class="sgcmp">${g.members.map(m=>{const d=D[m.kanji],part=simDiffShort(d),rd=rdHTMLRow(m);
      return `<button type="button" class="sgcell" data-k="${esc(m.kanji)}" aria-pressed="false"><span class="sgkc ja${fresh.includes(m.kanji)?' sknew':''}">${esc(m.kanji)}</span><span class="sgmean">${esc(simMean(m))}</span>${rd?`<span class="sgrd">${rd}</span>`:''}${part?`<span class="sgby"><b class="ja dp">${esc(part)}</b></span>`:''}</button>`}).join('')}</div>
    <div class="sgwords" hidden></div>
@@ -685,8 +691,130 @@ function simDetail(id){const g=SIM.find(x=>String(x.id)===String(id));if(!g){app
       store.set('mnemo',o);key.outerHTML=simKeyHTML(g,D);key=$('.sgkey');key.onclick=onKey}
   };
   key.onclick=onKey;
+  const smEl=$('#simmode');if(smEl)smEl.onclick=e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===simMode())return;store.set('simMode',b.dataset.m);smEl.querySelectorAll('button[data-m]').forEach(x=>{const on=x.dataset.m===b.dataset.m;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})};
   $('#sgdone').onclick=()=>{simMark(g,!simIsDone(g));simDetail(id)}
 }
+/* ---------- v163 Look-alike Kanji Reading & Writing flashcard practice ----------
+   Strictly separate SRS stores: n1_simSrs (Reading) & n1_simSrsW (Writing), keyed by kanji char.
+   Never touches n1_simDone, n1_srs, n1_srsW, or n1_vocabStatus. */
+const simMode=()=>store.get('simMode','r')==='w'?'w':'r';
+const simSrsDB=()=>store.get('simSrs',{});
+const simSrsWDB=()=>store.get('simSrsW',{});
+function simGrade(k,g,isW){const key=isW?'simSrsW':'simSrs',db=store.get(key,{});db[k]=sched(db[k],g);store.set(key,db)}
+let SIM_ALL=null;
+function simAllItems(){if(!SIM_ALL){const seen=new Set(),out=[];for(const g of SIM){for(const m of (g.members||[])){if(!m.kanji||seen.has(m.kanji))continue;seen.add(m.kanji);out.push({kanji:m.kanji,m,g})}}SIM_ALL=out}return SIM_ALL}
+function simKnownCount(items,isW){const db=isW?simSrsWDB():simSrsDB();let kn=0;for(const it of items){const e=db[it.kanji];if(e&&e.iv>=7)kn++}return kn}
+function simOrder(items,isW,skipRested){
+  const db=isW?simSrsWDB():simSrsDB(),act=[],rest=[];
+  for(const it of items)(srsRested(db,{},it.kanji,null)?rest:act).push(it);
+  rest.sort((a,b)=>srsLs(db,a.kanji)-srsLs(db,b.kanji));
+  if(skipRested&&act.length)return shuffle(act);
+  return [...shuffle(act),...rest]}
+function simKdList(word,kanji){
+  const out=[],seen=new Set();
+  const add=c=>{if(c&&KBY[c]&&!seen.has(c)){seen.add(c);out.push(c)}};
+  add(kanji);
+  for(const ch of [...String(word||'')])add(ch);
+  return out}
+function simBlankWord(word,kanji){
+  if(!word)return '＿';
+  const b=String(word).split(kanji).join('＿');
+  return b.includes('＿')?b:'＿'}
+function simDiffMap(g){const D0=simDiff(g),D={};(g.members||[]).forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});return D}
+function simCueText(g,m,D){
+  const info=simKeyInfo(m,D[m.kanji]),gloss=m.diff_gloss||simMean(m);
+  let left='';
+  if(info.part&&info.mean)left=`${info.part} ${info.mean}`;
+  else if(info.part)left=info.part;
+  else if(info.mean)left=info.mean;
+  else left=m.kanji;
+  return {left,gloss}}
+function simTellApartHTML(g,curK,compact){
+  const D=simDiffMap(g),tile=g.part_display||g.shared_part||g.kanji[0],sound=simSoundLine(g);
+  const twins=(g.members||[]).map(x=>x.kanji).join(' · ');
+  if(compact){
+    const parts=(g.members||[]).map(mem=>{
+      const {left,gloss}=simCueText(g,mem,D),isCur=mem.kanji===curK;
+      const cue=left===mem.kanji||left.startsWith(mem.kanji+' ')?left.slice(mem.kanji.length).trim():'('+left+')';
+      return `<span class="simtacitem${isCur?' cur':''}"><b class="ja">${esc(mem.kanji)}</b>${cue?' '+esc(cue):''}${gloss?' = '+esc(gloss):''}</span>`}).join(' · ');
+    return `<section class="simta compact"><div class="simtah"><span class="lbl">TELL APART</span><span class="simtatwins ja">TWINS ${esc(twins)}</span></div><p class="simtacline">${parts}</p></section>`}
+  const rows=(g.members||[]).map(mem=>{
+    const {left,gloss}=simCueText(g,mem,D),isCur=mem.kanji===curK,sp=mem.sample;
+    const sub=sp&&sp.word?`${esc(sp.word)}${sp.reading?' ('+esc(sp.reading)+')':''}${sp.meaning_en?' · '+esc(sp.meaning_en):''}`:'';
+    return `<div class="simtarow${isCur?' cur':''}"><span class="simtak ja">${esc(mem.kanji)}</span><div class="simtabody"><div class="simtal1"><b>${esc(left)}</b>${gloss?' — '+esc(gloss):''}</div>${sub?`<div class="simtal2">${sub}</div>`:''}</div></div>`}).join('');
+  return `<section class="simta"><div class="simtah"><span class="lbl">TELL APART · ${esc(tile)} GROUP</span>${sound?`<span class="simtasnd">${esc(sound.toUpperCase())}</span>`:''}</div><div class="simtalist">${rows}</div></section>`}
+function simDeck(gid){
+  const g0=gid?SIM.find(x=>String(x.id)===String(gid)):null;
+  if(gid&&!g0){app.innerHTML='<div class="card">Group not found.</div>';return}
+  const WM=simMode()==='w';
+  const rawItems=g0?(g0.members||[]).map(m=>({kanji:m.kanji,m,g:g0})):simAllItems();
+  const data=simOrder(rawItems,WM,!g0);
+  let idx=0,shown=false,busy=false,PAD=null,padKey=null;
+  const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Kanji Details"':'';
+  app.innerHTML=`<div class="dk" id="dk">
+   <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">Look-alike Practice</b><span class="simbadge ja" id="simbadge"></span></div>
+   <div class="dkpg"><button type="button" class="dknb" id="pv" aria-label="Previous">‹</button><div class="dkpb"><i id="dkbar"></i></div><span class="pos" id="cnt" aria-live="polite"></span><button type="button" class="dknb" id="nx" aria-label="Next">›</button></div>
+   <div class="mtrow2"><div class="mtmode sseg" id="simmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>${WM?`<button type="button" class="wpadtog" id="wpadtog" aria-pressed="${padOn()}" aria-label="Writing scratchpad">${padOn()?'Pad On':'Pad Off'}</button>`:''}</div>
+   ${WM?'<div class="dkscroll" id="dkscroll">':''}<div class="dkc" id="dc"></div>
+   ${WM?`<div class="wpad" id="wpad"${padOn()?'':' hidden'}><canvas class="wpadcv" id="wpadcv" aria-label="Writing scratchpad: write the kanji here, then compare with the answer"></canvas><div class="wpadbar"><button type="button" class="wpadbtn" id="wpadundo">Undo</button><button type="button" class="wpadbtn" id="wpadclear">Clear</button></div></div>`:''}
+   ${WM?'</div>':''}
+   <div class="dktap" id="dktap"></div>
+   <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
+  const dc=$('#dc');
+  function cardHTML(it){
+    const {m,g}=it,sp=m.sample&&m.sample.word?m.sample:null;
+    const word=sp?sp.word:m.kanji,rd=sp&&sp.reading?sp.reading:[...(m.onyomi||[]),...(m.kunyomi||[])].slice(0,2).join('・');
+    const meanWord=sp&&sp.meaning_en?sp.meaning_en:simMean(m);
+    const kd=simKdList(word,m.kanji),n=[...word].length;
+    if(WM){
+      if(!shown){
+        const blank=simBlankWord(sp?sp.word:'',m.kanji);
+        const safeMean=mtMaskMean(meanWord,m.kanji,m.kanji);
+        return `<div class="dkw ja wtr" style="--n:${[...blank].length}">${esc(blank)}</div>
+         <p class="wtmean simwfront"><span class="ja">${esc(rd)}</span>${safeMean?' · '+safeMean:''}</p>`}
+      return `<div class="dkw ja wtans"${kdAttr(kd.length)} style="--n:${n}">${esc(word)}</div>
+       <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(meanWord)}</span></p>
+       ${simTellApartHTML(g,m.kanji,true)}
+       ${kd.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}`}
+    if(!shown){
+      return `<div class="dkw ja"${kdAttr(kd.length)} style="--n:${n}">${esc(word)}</div>`}
+    const meanLine=sp?`${esc(meanWord)} · ${esc(m.kanji)} (${esc(simMean(m))})`:esc(m.meaning_en||'');
+    return `<div class="dkw ja"${kdAttr(kd.length)} style="--n:${n}">${esc(word)}</div>
+     ${rd?`<p class="simrd ja">${esc(rd)}</p>`:''}
+     ${meanLine?`<p class="simmean">${meanLine}</p>`:''}
+     ${simTellApartHTML(g,m.kanji,false)}
+     ${kd.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}`}
+  function paint(){
+    if(OV){const f=OV;ovDrop();f()}
+    const it=data[idx],n=data.length;
+    $('#cnt').textContent=n?`${idx+1} / ${n}`:'0';
+    $('#dkbar').style.width=n?`${(idx+1)*100/n}%`:'0';
+    $('#simbadge').textContent=it?(it.g.members||[]).map(x=>x.kanji).join(' · '):'';
+    dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
+    if(!it){dc.innerHTML='<p class="dkempty mut">No cards</p>';$('#dkg').innerHTML='';if($('#wpad'))$('#wpad').hidden=true;return}
+    dc.innerHTML=cardHTML(it);dc.classList.toggle('wmode',WM);
+    if(PAD){const wp=$('#wpad');if(wp)wp.hidden=!padOn()||!it;if(padKey!==it.kanji){padKey=it.kanji;PAD.clear()}requestAnimationFrame(PAD.size)}
+    const st=(WM?simSrsWDB():simSrsDB())[it.kanji];
+    $('#dkg').innerHTML=GBTNS.map(([g,l])=>`<button type="button" class="gbtn g${g}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('')}
+  const go=d=>{if(!data.length)return;shown=false;idx=(idx+d+data.length)%data.length;if(PAD)PAD.clear();paint()};
+  const gradeNow=g=>{const it=data[idx];if(busy||!it||!g)return;busy=true;if(PAD)PAD.clear();
+    simGrade(it.kanji,g,WM);if(window.__n1test)window.__n1test.lastDk=g;
+    const next=()=>{busy=false;if(!document.body.contains(dc))return;go(1)};
+    if(!reduced()){dc.classList.add(g===1?'out-d':g===2?'out-r':'out-l');setTimeout(next,180)}else next()};
+  DKG=gradeNow;
+  DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
+    if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
+  if(WM)PAD=wirePad();
+  const reveal=()=>{if(!data[idx]||shown)return;shown=true;const y=dc.scrollTop;dc.innerHTML=cardHTML(data[idx]);dc.scrollTop=y};
+  dc.addEventListener('click',e=>{
+    const dkw=e.target.closest('#dkd,[data-kdw]');
+    if(dkw){e.stopPropagation();const it=data[idx];if(it){const sp=it.m.sample&&it.m.sample.word?it.m.sample.word:it.kanji;const kd=simKdList(sp,it.kanji);if(kd.length)kdSheet(kd,it.kanji)}return}});
+  dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.hasAttribute&&e.target.hasAttribute('data-kdw')){e.preventDefault();e.target.click()}});
+  const tap=$('#dktap');if(tap)tap.addEventListener('click',e=>{if(e.target.closest('button,a,input,textarea,select,label,.gbtn,#dkg'))return;reveal()});
+  $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
+  $('#simmode').onclick=e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===simMode())return;store.set('simMode',b.dataset.m);simDeck(gid)};
+  $('#dkx').onclick=goBack;$('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);
+  paint()}
 const LEVELS=['all','N5','N4','N3','N2','N1','other'];
 const lvl=x=>x.jlpt?'N'+x.jlpt:'other';
 const gradeTxt=g=>g==null?'Non-jōyō':g<=6?'Grade '+g:g===8?'Jōyō (secondary)':'Jinmeiyō';
@@ -1189,12 +1317,12 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#qe
 const TABS=[['home',ICONS.home,'Home'],['mori',ICONS.mori,'モリタン'],['quiz',ICONS.quiz,'Quiz'],['kanji',ICONS.kanji,'Kanji'],['progress',ICONS.progress,'Progress']];
 // v155: the bottom bar shows only on the hub screens; active review / quiz / flashcard sessions use the full screen height
 const HUBS=new Set(['home','mori','quiz','kanji','progress']);
-const TITLES={home:'JLPT N1',mori:'モリタン',mq:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
+const TITLES={home:'JLPT N1',mori:'モリタン',mq:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',simdeck:'Look-alike Practice',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
 function header(){const h=$('header'),root=(cur||'home').split('/')[0],showBack=NAV.d>0||root!=='home';
   h.innerHTML=`${showBack?`<button class="hb icon" id="hbk" aria-label="Back">${ICONS.back}</button>`:'<span class="hbsp"></span>'}<a href="#home" class="htl">${esc(TITLES[root]||'JLPT N1')}</a>
    <span class="hbr"><a class="hb icon" id="hsr" href="#search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><button class="hb icon${bkNeedRemind()?' bkdot':''}" id="hs" aria-label="Settings" title="Settings">⚙</button></span>`;
   if($('#hbk'))$('#hbk').onclick=goBack;$('#hs').onclick=openSettings;
-  const h0=cur||'home',tabRoot=h0==='mori'||root==='mq'?'mori':(root==='kanjicards'||root==='similar')?'kanji':(root==='tips'||root==='study'||root==='studyguide'||['today','mistakes','rq','search','gpairs','drills','drill','recall','road','vocab'].includes(root))?'home':root;
+  const h0=cur||'home',tabRoot=h0==='mori'||root==='mq'?'mori':(root==='kanjicards'||root==='similar'||root==='simdeck')?'kanji':(root==='tips'||root==='study'||root==='studyguide'||['today','mistakes','rq','search','gpairs','drills','drill','recall','road','vocab'].includes(root))?'home':root;
   document.documentElement.classList.toggle('notabs',!HUBS.has(h0));
   $('#tabs').innerHTML=TABS.map(([k,i,l])=>`<a href="#${k==='kanji'&&store.get('kanjiMode','grid')==='cards'?'kanjicards':k}" data-tab="${k}" class="tab${tabRoot===k?' on':''}" ${tabRoot===k?'aria-current="page"':''}><span class="ti">${i}</span><span>${l}</span></a>`).join('');
   $('#tabs').querySelectorAll('[data-tab]').forEach(a=>a.onclick=()=>{const t=a.dataset.tab;   // entering a tab fresh → new random order
@@ -1207,13 +1335,13 @@ function route(){if(S&&S.view!=null){S.si=S.view;S.ans={...((S.past||{})[S.view]
   snap();const prev=NAV,st=history.state;
   if(st&&st.k!=null)NAV={k:st.k,d:st.d||0};else{NAV={k:newNavK(),d:cur?prev.d+1:0};history.replaceState(NAV,'');sessionStorage.setItem('n1_navk',navCtr)}
   const fresh=!!pending||!SCR[NAV.k];
-  cur=h;if(h!=='home'&&!h.startsWith('progress'))store.set('last',h);header();applyFocus();document.documentElement.dataset.r=/^mori\/(\d+|r)/.test(h)?'mtdeck':h.split('/')[0];if(audio)audio.pause();
+  cur=h;if(h!=='home'&&!h.startsWith('progress'))store.set('last',h);header();applyFocus();document.documentElement.dataset.r=/^(mori\/(\d+|r)|simdeck)/.test(h)?'mtdeck':h.split('/')[0];if(audio)audio.pause();
   const [p,arg]=h.split('/');const a=arg&&decodeURIComponent(arg);
   if(p==='quiz'){if(a==='play'){if(pending){const f=pending;pending=null;if(f()===false)return history.back()}else if(S||QSESS[NAV.k]){const e=QSESS[NAV.k];if(e){try{const o=deserS(e);if(!S||o.sid!==S.sid)S=o}catch(_){}}resumeQuiz()}else{pending=null;return replaceTo('quiz')}}else{pending=null;quizSetup()}}else render(p,a);
   const sv=fresh?null:SCR[NAV.k];if(sv&&sv.open){const ds=app.querySelectorAll('details');sv.open.forEach(i=>{if(ds[i])ds[i].open=true})}
   const y=sv?sv.y:(p==='quiz'||p==='study'?0:(VS[h]||{}).y||0);window.scrollTo(0,y);requestAnimationFrame(()=>window.scrollTo(0,y));saveSess();
 }
-function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a==='r')deck('vocab',null,mtAllOpt());else if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='mq'){if(a&&MTD[+a-1])mtQuiz(+a);else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else home()}
+function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a==='r')deck('vocab',null,mtAllOpt());else if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='mq'){if(a&&MTD[+a-1])mtQuiz(+a);else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='simdeck')simDeck(a);else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else home()}
 function rerender(){const y=window.scrollY;
   if(S&&!S.done&&document.querySelector('.choice')){const a=S.ans||{};showQ();for(const j in a){S.ans[j]=a[j];renderAnswered(+j,false)}}
   else if(S&&S.done)results(false);
@@ -2046,12 +2174,12 @@ function offlineRow(root){const box=root.querySelector('#aud');if(!box)return;
   paint()}
 
 window.addEventListener('hashchange',route);
-window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={qp:{tier:(ids)=>{const c=qCtx();return Math.min(...ids.map(i=>qIdTier(i,c)))},prio:(ids)=>qPriority(ids.map(i=>[QBY[i]])).map(o=>o.u[0].id),seen:seenCount,mock:mockPick,round:roundPick},road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples,keyInfo:simKeyInfo,sound:simSoundLine,keyHTML:simKeyHTML}};
+window.__n1q=Q;window.__sim=SIM;window.__simDiff=simDiff;window.__n1={qp:{tier:(ids)=>{const c=qCtx();return Math.min(...ids.map(i=>qIdTier(i,c)))},prio:(ids)=>qPriority(ids.map(i=>[QBY[i]])).map(o=>o.u[0].id),seen:seenCount,mock:mockPick,round:roundPick},road:{plan:roadPlan,pick:rdPick,limit:rdLimit,finish:()=>roadFinish(),rs:()=>RS,chimes:()=>window.__rdChimed||0},furi:furiText,lemma:lemmaSplit,goal:{add:gmAdd,tick:gmTick,line:goalLine,streak:goalStreak,mins:minsOn,idle:()=>gmLast},pace:{tgt:PACE_T,now:()=>PT&&{...PT,ms:ptNow()}},plan:{next:nextJLPT,exam:examDate,left:daysLeft,day:dayPlan},dr:{rank:drRank,pick:drPick,recall:drRecall,spots:drSpots},bk:{collect:bkCollect,json:bkJSON,parse:bkParse,apply:bkApply,confirm:bkConfirm,remind:bkNeedRemind},kt:kanjiTypes,pick:smartPick,nav:()=>NAV,ss:()=>SS,state:()=>S,start:(ids)=>nav('quiz/play',()=>start(Q.filter(q=>ids.includes(q.id)),store.get("quizOpts",{}),false)),sim:{key:simKey,mems:simMems,part:simPart,mark:simMark,isDone:simIsDone,isNew:simIsNew,added:simNewAdded,sync:simSync,clearNew:simClearNew,order:()=>SIMO[NAV.k],shuffle:simShuffleAll,partition:simPartition,data:()=>({done:store.get('simDone',{}),neu:store.get('simNew',{})}),samples:simSamples,keyInfo:simKeyInfo,sound:simSoundLine,keyHTML:simKeyHTML,allItems:simAllItems,srs:simSrsDB,srsW:simSrsWDB}};
 // ---- v129 swipe: Study grade cards ← Good, → Hard, ↑↓ Again (quick flick). Quiz play keeps ← next, → previous. Ignores left-edge (system back), slow vertical scrolls, h-scrollable areas, inputs.
 const SWX=24,SWT=72,SWTM=40,SWTV=.5,SWAX=1.6,SWVD=96,SWVM=56,SWVV=.7,SWVF=1.2,SWVY=1.8,SWVS=24;
 if(window.__n1test)window.__n1test.sw={SWT,SWTM,SWTV,SWVD,SWVM,SWVV,SWVF};
 function hScrollable(t){for(let n=t;n&&n!==app&&n.nodeType===1;n=n.parentElement){const o=getComputedStyle(n).overflowX;if((o==='auto'||o==='scroll')&&n.scrollWidth>n.clientWidth+2)return true}return false}
-function dkOn(){return /^(vocab|kanjicards|mori\/(\d+|r))(\/|$)/.test(cur||'')&&!!$('#dc')}
+function dkOn(){return /^(vocab|kanjicards|mori\/(\d+|r)|simdeck)(\/|$)/.test(cur||'')&&!!$('#dc')}
 function swEl(){return (cur||'').startsWith('study/')?$('#sc'):(cur||'')==='quiz/play'?app:dkOn()?$('#dc'):null}
 function studyGradeSwipe(){return ((cur||'').startsWith('study/')&&SS&&SS.view==null&&(SS.shown||SS.known))||(dkOn()&&!OV&&!!DKG)}
 function swFb(kind){const el=$('#sc,#dc');if(!el)return;el.classList.remove('sw-good','sw-hard','sw-again');let t=el.querySelector('.swfb');
