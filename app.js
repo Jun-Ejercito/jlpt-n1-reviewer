@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v155';
+const APP_VERSION='v156';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -883,24 +883,22 @@ function deck(kind,focus,mt){
      <p class="wtmean">${mtMaskMean(x.meaning_en,word,x.word)}</p>
      ${s?`<section class="sxs wts${rv.fu?' fu':''}">${head}<p class="sxj ja">${sent}</p></section>`:''}`}
     const kan=kOfW(x),n=[...word].length;
-    return `<div class="dkrow dkl">${kan.length?'<button type="button" class="dkpill" id="dkd">Kanji Details</button>':''}</div>
-     <div class="dkw ja wtans" style="--n:${n}">${esc(word)}</div>
+    return `<div class="dkw ja wtans" style="--n:${n}">${esc(word)}</div>
      <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(x.meaning_en)}</span></p><div class="dkspk">${say}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}">${head}
       <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,x.word):''}</section>`:''}
-     ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
+     ${kan.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function cardHTML(x){const kan=isV?kOfW(x):[x.kanji],s=dkSample(isV?x:sampleV(x.kanji)),key=keyOf(x),note=store.get('srsNote',{})[key]||'';
     const word=isV?(mt&&mt.form[x.id]||x.word):x.kanji,n=[...word].length;
     const say=isV?`<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(x.word)?x.reading:x.word)}" aria-label="Listen">${SPK_ICON}</button>`:`<button type="button" class="klisten spk dksay" data-k="${esc(x.kanji)}" aria-label="Listen to readings">${SPK_ICON}</button>`;
     const boxes=isV?(hasKanji(x.word)?boxH('r','Tap for reading',`<span class="ja">${esc(x.reading)}</span>`):'')+boxH('m','Tap for meaning',esc(x.meaning_en))
       :(x.onyomi.length&&x.kunyomi.length?`<div class="dkpair">${boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`)}${boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`)}</div>`
         :x.onyomi.length?boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`):x.kunyomi.length?boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`):'')+boxH('m','Tap for meaning',esc(x.meaning_en));
-    return `<div class="dkrow dkl">${kan.length?'<button type="button" class="dkpill" id="dkd">Kanji Details</button>':''}</div>
-     <div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
+    return `<div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
      <div class="dkboxes">${boxes}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>
       <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,isV?x.word:''):''}</section>`:''}
-     ${note?`<p class="dknote">${esc(note)}</p>`:''}`}
+     ${kan.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function render(){
     if(OV){const f=OV;ovDrop();f()}  // v52: card re-render removes an open sheet/popover, so drop its history step too
     VS[vsKey]=Object.assign(VS[vsKey]||{},{idx});if(DECKS[dkk])DECKS[dkk].idx=idx;

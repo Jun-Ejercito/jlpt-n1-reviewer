@@ -1552,3 +1552,7 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 #mori .mtmode,#app .mtmode{align-self:flex-start}
 
 #app>.mtmode.sseg{width:auto;display:inline-flex;margin:0 0 8px}
+
+/* ---- v156: Kanji Details pill moved below the Sample Sentence card, left side ---- */
+.dkrow.dkbot{justify-content:flex-start;margin:2px 0 0}
+.dkrow.dkbot .dkpill{padding:5px 13px;min-height:32px}
