@@ -1561,3 +1561,42 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 .dkw[data-kdw]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:12px;transition:opacity .1s ease}
 .dkw[data-kdw]:active{opacity:.6}
 .dkw[data-kdw]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* ---- v158: wide self-check writing scratchpad in モリタン Writing ---- */
+.mtrow2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.mtrow2 .mtmode{margin:0}
+#app>.mtrow2>.mtmode.sseg{margin:0}
+.wpadtog{font:inherit;font-size:.78em;font-weight:600;color:var(--mut);background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:3px 12px;min-height:30px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wpadtog[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:var(--accent-soft)}
+.wpad{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;margin:4px 0 2px}
+.wpad[hidden]{display:none}
+.wpadcv{display:block;width:100%;height:clamp(110px,23.5dvh,180px);box-sizing:border-box;border:1.5px solid var(--line);border-radius:16px;background-color:var(--card);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair;
+  background-repeat:no-repeat;background-position:center,center;background-size:100% 1px,1px 100%;
+  background-image:repeating-linear-gradient(to right,color-mix(in srgb,var(--accent) 32%,transparent) 0 6px,transparent 6px 11px),repeating-linear-gradient(to bottom,color-mix(in srgb,var(--accent) 32%,transparent) 0 6px,transparent 6px 11px);
+}
+.wpadbar{display:flex;justify-content:flex-start;gap:8px}
+.wpadbtn{font:inherit;font-size:.8em;font-weight:600;color:var(--accent);background:transparent;border:1.5px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:999px;padding:4px 16px;min-height:32px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wpadbtn:active{background:var(--accent-soft)}
+@media (max-height:680px){.wpadcv{height:clamp(96px,20dvh,140px)}}
+
+/* v158b: モリタン Writing revealed card with the pad on: compact spacing so the answer, Sample Sentence and Kanji Details fit above the pad */
+.dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans){gap:3px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .dkw.wtans{font-size:max(2rem,min(3.4rem,calc(70vw / var(--n,3))));line-height:1.1}
+.dk:has(#wpad:not([hidden])) #dc.wmode .wtread{margin:0;font-size:.95em}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxs{padding:4px 12px 6px;gap:4px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxj{font-size:1.04em;line-height:1.5}
+.dk:has(#wpad:not([hidden])) #dc.wmode .tbox.sm{min-height:32px;padding:3px 10px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .kwl{padding-top:3px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .kwl li{padding:2px 0;line-height:1.35}
+.dk:has(#wpad:not([hidden])) #dc.wmode .dkrow.dkbot{margin:0}
+.dk:has(#wpad:not([hidden])) #dc.wmode>*{flex-shrink:0}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxh{min-height:0}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxh .sxfu,.dk:has(#wpad:not([hidden])) #dc.wmode .sxh .say{min-height:26px;height:26px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .dkspk .say,.dk:has(#wpad:not([hidden])) #dc.wmode .dkspk button{min-height:0;height:22px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxs:has(>.kwl){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxs:has(>.kwl)>.sxh,.dk:has(#wpad:not([hidden])) #dc.wmode .sxs:has(>.kwl)>.sxj{grid-column:1/-1}
+.dk:has(#wpad:not([hidden])) #dc.wmode .sxs:has(>.kwl)>.kwl{border-top:0;border-left:1px solid var(--line);padding:0 0 0 10px;align-self:center}
+.dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans)~#wpad .wpadcv{height:clamp(80px,15dvh,116px);height:clamp(80px,calc(15dvh + 42px),154px)}
+.dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans)~.dktap{flex-basis:40px;min-height:40px}
+.dk:has(#wpad:not([hidden])) #dc.wmode .dkrow.dkbot .dkpill{min-height:28px;padding:3px 13px}
+@media (max-width:374px){.dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans)~#wpad .wpadcv{height:112px}}

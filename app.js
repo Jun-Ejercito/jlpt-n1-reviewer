@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v157';
+const APP_VERSION='v158';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -839,6 +839,44 @@ function dkOrderW(src){const db=srsWDB(),a=[],b=[];for(const x of src)(srsRested
 const mtMaskMean=(m,a,b)=>{const tk=new Set([...a,...b].filter(mtHasK));return [...String(m||'')].map(c=>tk.has(c)?'◯':esc(c)).join('')};
 const mtKata=s=>String(s||'').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 let MTKEEP=null;  // {k,mode,rnd} kept across a Reading/Writing switch (same history entry)
+/* ---------- v158 モリタン Writing scratchpad (self-check freehand pad, ON by default) ----------
+   Raw localStorage 'n1_writePad': '0' = off, anything else / unset = on. */
+const padOn=()=>{try{return localStorage.getItem('n1_writePad')!=='0'}catch(e){return true}};
+function wirePad(){
+  const wrap=$('#wpad'),cv=$('#wpadcv');if(!wrap||!cv)return null;
+  const ctx=cv.getContext('2d');let strokes=[],curS=null,pid=null,W=0,H=0;
+  const ink=()=>getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#222';
+  function draw(){const dpr=window.devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle=ink();ctx.lineWidth=Math.max(3,Math.min(5,W/90));ctx.lineCap='round';ctx.lineJoin='round';
+    for(const st of strokes){if(!st.length)continue;ctx.beginPath();ctx.moveTo(st[0][0],st[0][1]);
+      if(st.length===1)ctx.lineTo(st[0][0]+.01,st[0][1]);
+      for(let i=1;i<st.length;i++){const a=st[i-1],b=st[i];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}
+      if(st.length>1)ctx.lineTo(st[st.length-1][0],st[st.length-1][1]);
+      ctx.stroke()}cv.dataset.strokes=strokes.length}
+  function size(){if(wrap.hidden)return;const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;const dpr=window.devicePixelRatio||1;
+    const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);const oW=W,oH=H;W=r.width;H=r.height;if(oW&&oH&&(Math.abs(oW-W)>1||Math.abs(oH-H)>1)){const sx=W/oW,sy=H/oH;for(const st of strokes)for(const q of st){q[0]*=sx;q[1]*=sy}}if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}cv.dataset.strokes=strokes.length;draw()}
+  const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  const stop=e=>{e.stopPropagation();if(e.cancelable)e.preventDefault()};
+  cv.addEventListener('pointerdown',e=>{stop(e);if(pid!=null)return;if(e.pointerType==='mouse'&&e.button!==0)return;pid=e.pointerId;
+    try{cv.setPointerCapture(pid)}catch(x){}
+    curS=[pt(e)];strokes.push(curS);draw()});
+  cv.addEventListener('pointermove',e=>{if(pid==null||e.pointerId!==pid)return;stop(e);
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const q of (evs.length?evs:[e]))curS.push(pt(q));draw()});
+  const end=e=>{if(pid==null||e.pointerId!==pid)return;stop(e);pid=null;curS=null};
+  cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',end);
+  ['touchstart','touchmove','touchend','mousedown','click','contextmenu'].forEach(t=>cv.addEventListener(t,stop,{passive:false}));
+  const btn=(sel,fn)=>{const b=$(sel);if(!b)return;b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
+    b.onclick=e=>{e.stopPropagation();e.preventDefault();fn()}};
+  btn('#wpadundo',()=>{if(strokes.length){strokes.pop();draw()}});
+  btn('#wpadclear',()=>{strokes=[];draw()});
+  const tog=$('#wpadtog');
+  if(tog){tog.addEventListener('pointerdown',e=>e.stopPropagation());
+    tog.onclick=e=>{e.stopPropagation();e.preventDefault();const on=!padOn();try{localStorage.setItem('n1_writePad',on?'1':'0')}catch(x){}
+      wrap.hidden=!on;tog.textContent=on?'Pad On':'Pad Off';tog.setAttribute('aria-pressed',on);if(on)requestAnimationFrame(size)}}
+  if(window.ResizeObserver){const ro=new ResizeObserver(()=>size());ro.observe(cv)}
+  window.addEventListener('resize',size);
+  requestAnimationFrame(size);
+  return {clear(){strokes=[];pid=null;curS=null;draw()},size,count:()=>strokes.length}}
 
 function deck(kind,focus,mt){
   const isV=kind==='vocab',WM=!!mt&&moriMode()==='w',src0=mt?mt.list:isV?V:K,src=WM?src0.filter(mtWritable):src0,okey=mt?(mt.d?'mt'+mt.d:'mtR')+(WM?'w':''):kind,dkk=NAV.k,ent=DECKS[dkk]&&DECKS[dkk].kind===okey?DECKS[dkk]:null;
@@ -863,8 +901,9 @@ function deck(kind,focus,mt){
     ${isV?'':levelBar(K)}
     <div class="dkchips">${isV?`<button type="button" class="dkchip${onlyUnknown?' on':''}" id="ou" aria-pressed="${onlyUnknown}">Not known</button>`:''}<button type="button" class="dkchip${bmOnly?' on':''}" id="bmf" aria-pressed="${bmOnly}">Saved</button><button type="button" class="dkchip" id="sh">Shuffle</button><a class="dkchip pri" href="#study/${isV?'words':'kanji'}">▶ Study</a></div>
     ${isV?'':seg(false)}<p class="cprog" id="cpg"></p></div>
-   ${mt?`<div class="mtmode sseg" id="mtmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>`:''}
+   ${mt?`<div class="mtrow2"><div class="mtmode sseg" id="mtmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>${WM?`<button type="button" class="wpadtog" id="wpadtog" aria-pressed="${padOn()}" aria-label="Writing scratchpad">${padOn()?'Pad On':'Pad Off'}</button>`:''}</div>`:''}
    <div class="dkc" id="dc"></div>
+   ${WM?`<div class="wpad" id="wpad"${padOn()?'':' hidden'}><canvas class="wpadcv" id="wpadcv" aria-label="Writing scratchpad: write the word here, then compare with the answer"></canvas><div class="wpadbar"><button type="button" class="wpadbtn" id="wpadundo">Undo</button><button type="button" class="wpadbtn" id="wpadclear">Clear</button></div></div>`:''}
    <div class="dktap" id="dktap"></div>
    <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
   const match=(x,t)=>!t||(isV?[x.word,x.reading,x.romaji,x.meaning_en]:[x.kanji,...x.onyomi,...x.kunyomi,x.meaning_en,...(x.common_words||[])]).join(' ').toLowerCase().includes(t);
@@ -909,17 +948,18 @@ const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dia
     $('#cpg').innerHTML=cardProg(filt,isV,!isV&&store.get('kanjiLevel','all'));
     $('#dks').classList.toggle('act',!!($('#s').value.trim()||onlyUnknown||bmOnly||(!isV&&store.get('kanjiLevel','all')!=='all')));
     dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
-    if(!x){if(WM&&!src.length){dc.innerHTML=`<div class="mtcu" id="mtnow"><b>No kanji words</b><span>${mt.d?'Day '+mt.d:'モリタン'} has no words with kanji to write.</span></div>`;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
-    dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');return}
+    if(!x){if(WM&&!src.length){dc.innerHTML=`<div class="mtcu" id="mtnow"><b>No kanji words</b><span>${mt.d?'Day '+mt.d:'モリタン'} has no words with kanji to write.</span></div>`;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');if($('#wpad'))$('#wpad').hidden=true;return}
+    dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');if($('#wpad'))$('#wpad').hidden=true;return}
     const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0;rv.w=0;if(rvPend&&rvPend.key===key){Object.assign(rv,rvPend.rv||{});rvPend=null}}
     DKRV=()=>{if(DECKS[dkk]&&document.body.contains(dc))DECKS[dkk].rv={key:rvKey,rv:{...rv}}};DKRV();
     dc.innerHTML=WM?wCardHTML(x):cardHTML(x);dc.classList.toggle('wmode',WM);
+    if(PAD){const wp=$('#wpad');if(wp)wp.hidden=!padOn()||!x;if(padKey!==key){padKey=key;PAD.clear()}requestAnimationFrame(PAD.size)}  // v158
     const st=(WM?srsWDB():srsDB())[key],bm=!!store.get('bm',{})[key],note=!!store.get('srsNote',{})[key];
     $('#dkb').setAttribute('aria-pressed',bm);$('#dkb').setAttribute('aria-label',bm?'Saved · tap to remove':'Save card');$('#dke').classList.toggle('act',note);
     $('#dkg').innerHTML=GBTNS.map(([g,l])=>`<button type="button" class="gbtn g${g}" data-g="${g}"><b>${l}</b><small>${ivLabel(sched(st,g).iv)}</small></button>`).join('');
     if(!isV)markKanji(x.kanji)}
-  const go=d=>{if(!filt.length)return;openAll=false;idx=(idx+d+filt.length)%filt.length;render()};
-  const gradeNow=g=>{const x=filt[idx];if(busy||!x||!g)return;busy=true;
+  const go=d=>{if(!filt.length)return;openAll=false;idx=(idx+d+filt.length)%filt.length;if(PAD)PAD.clear();render()};  // v158: next/prev clears the scratchpad
+  const gradeNow=g=>{const x=filt[idx];if(busy||!x||!g)return;busy=true;if(PAD)PAD.clear();
     if(WM)cardGradeW(keyOf(x),g);else cardGrade(keyOf(x),g);if(window.__n1test)window.__n1test.lastDk=g;
     if(isV&&!WM){const st=vs();if(g>=3)st[x.id]='know';else if(g===1)st[x.id]='dont';store.set('vocabStatus',st)}
     const next=()=>{busy=false;if(!document.body.contains(dc))return;if(isV&&onlyUnknown&&g>=3){openAll=false;apply()}else go(1)};
@@ -927,6 +967,7 @@ const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dia
   DKG=gradeNow;
   DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
     if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
+  let PAD=null,padKey=null;if(WM)PAD=wirePad();
   const revealOrder=()=>isV?['r','m','e']:['on','kun','m','e'];
   const revealNext=()=>{if(WM){if(!filt[idx]||rv.w)return null;rv.w=1;rv.e=1;DKRV&&DKRV();const y=dc.scrollTop;dc.innerHTML=wCardHTML(filt[idx]);dc.scrollTop=y;return 'w'}for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
   dc.addEventListener('click',e=>{
