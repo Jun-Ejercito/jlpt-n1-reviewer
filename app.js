@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v160';
+const APP_VERSION='v161';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -891,7 +891,7 @@ function deck(kind,focus,mt){
   let filt=data,idx=0,rnd=!!(mt&&(mt.d||WM)&&ent&&ent.rnd),mtLive=false,onlyUnknown=isV&&store.get('wordsFilter',false),bmOnly=!!(ent&&ent.bm),busy=false,openAll=false,rvKey='';
   if(keep&&!ent){rnd=!!keep.rnd&&!!mt.d||!!(keep.rnd&&WM);if(rnd){const a=poolNow();data=ORDER[okey]=shuffle(a.length?a:src);caught=false}}
   if(!ent||(!mt&&ent.o.length!==src.length))saveOrd();
-  const keyOf=kOf,rv={r:0,m:0,on:0,kun:0,e:0,fu:0};
+  const keyOf=kOf,rv={r:0,m:0,on:0,kun:0,e:0,fu:0,wen:0};  // v161: wen = Writing sample EN & Key words expanded
   let rvPend=ent&&ent.rv&&ent.rv.key?ent.rv:null;  // v155: same history entry (e.g. back from Search): keep the reveal state (applied when that card is shown)
   app.innerHTML=`<div class="dk" id="dk">
    <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">${mt?(mt.d?'モリタン DAY '+mt.d:'モリタン RANDOM'):'N1 '+(isV?'WORD':'KANJI')}</b>
@@ -927,7 +927,7 @@ const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dia
     const kan=kOfW(x),n=[...word].length;
     return `<div class="dkw ja wtans"${kdAttr(kan.length)} style="--n:${n}">${esc(word)}</div>
      <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(x.meaning_en)}</span></p><div class="dkspk">${say}</div>
-     ${s?`<section class="sxs${rv.fu?' fu':''}">${head}
+     ${s?`<section class="sxs${rv.fu?' fu':''}${s.en&&!rv.wen?' wenc':''}">${s.en?head.replace('<span class="sxb">',`<span class="sxb"><button type="button" class="wentog${rv.wen?' on':''}" id="wentog" aria-expanded="${!!rv.wen}" aria-label="English translation and key words">EN &amp; 🗝️</button>`):head}
       <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,x.word):''}</section>`:''}
      ${kan.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}${note?`<p class="dknote">${esc(note)}</p>`:''}`}
   function cardHTML(x){const kan=isV?kOfW(x):[x.kanji],s=dkSample(isV?x:sampleV(x.kanji)),key=keyOf(x),note=store.get('srsNote',{})[key]||'';
@@ -952,7 +952,7 @@ const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dia
     dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
     if(!x){if(WM&&!src.length){dc.innerHTML=`<div class="mtcu" id="mtnow"><b>No kanji words</b><span>${mt.d?'Day '+mt.d:'モリタン'} has no words with kanji to write.</span></div>`;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');if($('#wpad'))$('#wpad').hidden=true;return}
     dc.innerHTML=caught&&!data.length?`<div class="mtcu"><b>All caught up</b><span>${mt.d?'Day '+mt.d:'モリタン'}</span><button type="button" class="btn primary" id="mtrev">Review anyway</button></div>`:'<p class="dkempty mut">No cards</p>';const rb=$('#mtrev');if(rb)rb.onclick=reviewAnyway;$('#dkg').innerHTML='';$('#dkb').setAttribute('aria-pressed','false');if($('#wpad'))$('#wpad').hidden=true;return}
-    const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0;rv.w=0;if(rvPend&&rvPend.key===key){Object.assign(rv,rvPend.rv||{});rvPend=null}}
+    const key=keyOf(x);if(rvKey!==key){rvKey=key;rv.r=rv.m=rv.on=rv.kun=rv.e=openAll?1:0;rv.fu=0;rv.w=0;rv.wen=0;if(rvPend&&rvPend.key===key){Object.assign(rv,rvPend.rv||{});rvPend=null;rv.wen=0}}
     DKRV=()=>{if(DECKS[dkk]&&document.body.contains(dc))DECKS[dkk].rv={key:rvKey,rv:{...rv}}};DKRV();
     dc.innerHTML=WM?wCardHTML(x):cardHTML(x);dc.classList.toggle('wmode',WM);
     if(PAD){const wp=$('#wpad');if(wp)wp.hidden=!padOn()||!x;if(padKey!==key){padKey=key;PAD.clear()}requestAnimationFrame(PAD.size)}  // v158
@@ -971,9 +971,10 @@ const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dia
     if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
   let PAD=null,padKey=null;if(WM)PAD=wirePad();
   const revealOrder=()=>isV?['r','m','e']:['on','kun','m','e'];
-  const revealNext=()=>{if(WM){if(!filt[idx]||rv.w)return null;rv.w=1;rv.e=1;DKRV&&DKRV();const y=dc.scrollTop;dc.innerHTML=wCardHTML(filt[idx]);dc.scrollTop=y;return 'w'}for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
+  const revealNext=()=>{if(WM){if(!filt[idx]||rv.w)return null;rv.w=1;rv.e=1;rv.wen=0;DKRV&&DKRV();const y=dc.scrollTop;dc.innerHTML=wCardHTML(filt[idx]);dc.scrollTop=y;return 'w'}for(const k of revealOrder()){const box=dc.querySelector(`.tbox[data-b="${k}"]`);if(box&&!rv[k]){rv[k]=1;box.classList.add('open');box.setAttribute('aria-expanded','true');return k}}return null};
   dc.addEventListener('click',e=>{
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);DKRV&&DKRV();return}
+    const wt=e.target.closest('#wentog');if(wt){e.stopPropagation();rv.wen=rv.wen?0:1;wt.classList.toggle('on',!!rv.wen);wt.setAttribute('aria-expanded',rv.wen?'true':'false');const s=wt.closest('.sxs');if(s)s.classList.toggle('wenc',!rv.wen);DKRV&&DKRV();return}  // v161: only toggles EN & Key words; never reveals, grades or clears the pad
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);DKRV&&DKRV();return}
     const dkw=e.target.closest('#dkd,[data-kdw]');if(dkw){e.stopPropagation();const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}  // v157: #dkd pill or the main word
     if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.kwl'))return});
