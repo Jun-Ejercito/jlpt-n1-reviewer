@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v156';
+const APP_VERSION='v157';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -873,6 +873,7 @@ function deck(kind,focus,mt){
     filt=data.filter(x=>(isV||lvOk(x))&&match(x,t)&&(!onlyUnknown||st[x.id]!=='know')&&(!bmOnly||bm[keyOf(x)]));idx=Math.min(idx,Math.max(0,filt.length-1));render()}
   const vsKey=cur;
   const boxH=(b,label,val,cls='')=>`<div class="tbox${rv[b]?' open':''}${cls?' '+cls:''}" role="button" tabindex="0" data-b="${b}" aria-expanded="${!!rv[b]}"><span class="tbl">${b==='e'?'':DKI.eye}<span>${label}</span></span><span class="tbv">${val}</span></div>`;
+const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Kanji Details"':'';  // v157: tap the main word to open Kanji Details
   function wCardHTML(x){const s=dkSample(x),key=keyOf(x),note=store.get('srsNote',{})[key]||'',form=mt&&mt.form[x.id],word=form||x.word,shown=!!rv.w;
     const rd=mtKata(x.reading),say=`<button type="button" class="say spk dksay" data-v120="1" data-t="${esc(hasKanji(x.word)?x.reading:x.word)}" aria-label="Listen">${SPK_ICON}</button>`;
     const head=`<div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s?s.text:'')}"${s&&s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>`;
@@ -883,7 +884,7 @@ function deck(kind,focus,mt){
      <p class="wtmean">${mtMaskMean(x.meaning_en,word,x.word)}</p>
      ${s?`<section class="sxs wts${rv.fu?' fu':''}">${head}<p class="sxj ja">${sent}</p></section>`:''}`}
     const kan=kOfW(x),n=[...word].length;
-    return `<div class="dkw ja wtans" style="--n:${n}">${esc(word)}</div>
+    return `<div class="dkw ja wtans"${kdAttr(kan.length)} style="--n:${n}">${esc(word)}</div>
      <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(x.meaning_en)}</span></p><div class="dkspk">${say}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}">${head}
       <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,x.word):''}</section>`:''}
@@ -894,7 +895,7 @@ function deck(kind,focus,mt){
     const boxes=isV?(hasKanji(x.word)?boxH('r','Tap for reading',`<span class="ja">${esc(x.reading)}</span>`):'')+boxH('m','Tap for meaning',esc(x.meaning_en))
       :(x.onyomi.length&&x.kunyomi.length?`<div class="dkpair">${boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`)}${boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`)}</div>`
         :x.onyomi.length?boxH('on','Tap for 音読み',`<small class="dkl">音読み</small>${onHTML(x.onyomi)}`):x.kunyomi.length?boxH('kun','Tap for 訓読み',`<small class="dkl">訓読み</small>${kunHTML(x.kunyomi)}`):'')+boxH('m','Tap for meaning',esc(x.meaning_en));
-    return `<div class="dkw ja${isV?'':' k'}" style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
+    return `<div class="dkw ja${isV?'':' k'}"${kdAttr(kan.length)} style="--n:${n}">${esc(word)}</div><div class="dkspk">${say}</div>
      <div class="dkboxes">${boxes}</div>
      ${s?`<section class="sxs${rv.fu?' fu':''}"><div class="sxh"><span class="lbl">SAMPLE SENTENCE</span><span class="sxb"><button type="button" class="sxfu${rv.fu?' on':''}" id="dkfu" aria-pressed="${!!rv.fu}" aria-label="Furigana">あ</button><button type="button" class="say spk" data-v120="1" data-t="${esc(s.text)}"${s.audio?` data-a="${esc(s.audio)}"`:''} aria-label="Listen">${SPK_ICON}</button></span></div>
       <p class="sxj ja"${s.exw?' data-exw="'+s.exw+'"':''}>${s.html}</p>${s.en?boxH('e','Tap to reveal',esc(s.en),'sm')+kwSlot(s.text,isV?x.word:''):''}</section>`:''}
@@ -931,13 +932,13 @@ function deck(kind,focus,mt){
   dc.addEventListener('click',e=>{
     const b=e.target.closest('.tbox');if(b){const k=b.dataset.b;rv[k]=rv[k]?0:1;b.classList.toggle('open',!!rv[k]);b.setAttribute('aria-expanded',!!rv[k]);DKRV&&DKRV();return}
     const f=e.target.closest('#dkfu');if(f){rv.fu=rv.fu?0:1;f.classList.toggle('on',!!rv.fu);f.setAttribute('aria-pressed',!!rv.fu);const s=f.closest('.sxs');if(s)s.classList.toggle('fu',!!rv.fu);DKRV&&DKRV();return}
-    if(e.target.closest('#dkd')){const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}
+    const dkw=e.target.closest('#dkd,[data-kdw]');if(dkw){e.stopPropagation();const x=filt[idx];if(x)kdSheet(isV?kOfW(x):[x.kanji]);return}  // v157: #dkd pill or the main word
     if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.kwl'))return});
   const tap=$('#dktap');
   if(tap)tap.addEventListener('click',e=>{
     if(e.target.closest('button,a,input,textarea,select,label,.say,.spk,.klisten,.dksay,.sxfu,.w[data-g],.gpa,.gbtn,#dkg,.kwl'))return;
     revealNext();DKRV&&DKRV()});
-  dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('tbox')){e.preventDefault();e.target.click()}});
+  dc.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&(e.target.classList.contains('tbox')||e.target.hasAttribute('data-kdw'))){e.preventDefault();e.target.click()}});
   $('#dkg').onclick=e=>{const b=e.target.closest('.gbtn');if(b)gradeNow(+b.dataset.g)};
   if($('#mtmode'))$('#mtmode').onclick=e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===moriMode())return;store.set('moriMode',b.dataset.m);MTKEEP={k:dkk,rnd:!!rnd};saveOrd();deck(kind,null,mt)};
   $('#dkx').onclick=goBack;$('#pv').onclick=()=>go(-1);$('#nx').onclick=()=>go(1);

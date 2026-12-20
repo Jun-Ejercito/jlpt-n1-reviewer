@@ -1556,3 +1556,8 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 /* ---- v156: Kanji Details pill moved below the Sample Sentence card, left side ---- */
 .dkrow.dkbot{justify-content:flex-start;margin:2px 0 0}
 .dkrow.dkbot .dkpill{padding:5px 13px;min-height:32px}
+
+/* v157: main kanji word opens Kanji Details (same as the #dkd pill) */
+.dkw[data-kdw]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:12px;transition:opacity .1s ease}
+.dkw[data-kdw]:active{opacity:.6}
+.dkw[data-kdw]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
