@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v151';
+const APP_VERSION='v153';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -702,7 +702,7 @@ function kanjiDetail(c){
   const x=K.find(k=>k.kanji===c);if(!x){app.innerHTML='<div class="card">Kanji not found.</div>';return}
   markKanji(c);const words=V.filter(v=>(v.kanji||[]).includes(c));
   app.innerHTML=`<div class="card kb">${kHead(x)}${kStats(x)}${kExtra(x)}</div>
-   ${x.mnemonic?`<div class="card mnc">${storyHTML(c)}</div>`:''}<div class="card">${sampleWords(c,0)}</div>${simOf(c).length?`<h2 class="sec-t">Look-alike kanji 似ている漢字</h2>${simOf(c).map(g=>simCard(g,true,c)).join('')}`:''}`;
+   <div class="card">${sampleWords(c,0)}</div>${simOf(c).length?`<h2 class="sec-t">Look-alike kanji 似ている漢字</h2>${simOf(c).map(g=>simCard(g,true,c)).join('')}`:''}`;
   wireSim(app);
 }
 
@@ -724,12 +724,12 @@ function dkSample(v){if(!v)return null;
     const hr=String(q.answer_word)===v.word&&q.complete_sentence_hl&&q.complete_sentence_hl_ruby;
     return {html:hr?`${hr[0]}<mark class="hl">${hr[1]}</mark>${hr[2]}`:F(q,'complete_sentence'),en:q.complete_sentence_en||'',text:q.complete_sentence,audio:q.audio,ruby:hr?q.complete_sentence_hl_ruby.join(''):q.complete_sentence_ruby}}}
   return v.example_ja?{html:F(v,'example_ja'),en:v.example_en||'',text:v.example_ja,audio:'',exw:String(v.id),ruby:v.example_ja_ruby}:null}
-// Kanji Details: the existing kanji info (look-alikes, memory story, stroke order, readings) in a sheet; Back closes it (one step)
+// Kanji Details: the kanji info (look-alikes, stroke order, readings) in a sheet;  /* v153: Memory Story removed */ Back closes it (one step)
 function kdSheet(list,start){if(!list.length)return;let c=start&&list.includes(start)?start:list[0];
   const el=document.createElement('div');el.className='psheet kdsheet';el.setAttribute('role','dialog');el.setAttribute('aria-label','Kanji details');
   const paint=()=>{const x=KBY[c];markKanji(c);
     el.innerHTML=`<div class="psbg"></div><div class="pspanel kdp"><div class="psh">${list.length>1?`<div class="kdtabs">${list.map(k=>`<button type="button" class="kdtab ja${k===c?' on':''}" data-c="${esc(k)}">${esc(k)}</button>`).join('')}</div>`:'<b>Kanji Details</b>'}<button type="button" class="hb icon psx" aria-label="Close">✕</button></div>
-     <div class="kb">${kHead(x)}${kStats(x)}${kExtra(x)}</div>${x.mnemonic?`<div class="mnc">${storyHTML(c)}</div>`:''}</div>`};
+     <div class="kb">${kHead(x)}${kStats(x)}${kExtra(x)}</div></div>`};
   paint();document.body.appendChild(el);const raw=()=>el.remove(),close=()=>{raw();ovDrop()};ovOpen(raw);
   el.addEventListener('click',e=>{if(e.target.closest('.psbg,.psx')){close();return}const t=e.target.closest('.kdtab');if(t&&t.dataset.c!==c){c=t.dataset.c;paint()}})}
 function dkNote(key,done){const cur0=store.get('srsNote',{})[key]||'';
@@ -1331,19 +1331,18 @@ function frontHTML(it){const k=it.key,isW=k[0]==='w',t=it.type;
    <div class="kopts">${shuffle(g.kanji).map(o=>`<button class="kopt" data-c="${esc(o)}">${esc(o)}</button>`).join('')}</div>`}
 function mnemo(cs){return cs.map(c=>{const x=KBY[c];if(!x)return'';return `<li><b class="ja">${esc(c)}</b> ${esc((x.meaning_en||'').split(';')[0])} — radical <b class="ja">${esc(x.radical||'?')}</b>${x.stroke_count?` · ${x.stroke_count} strokes`:''}${x.onyomi&&x.onyomi.length?` · 音 ${esc(x.onyomi.join('、'))}`:''}</li>`}).join('')}
 function backHTML(it){const k=it.key,isW=k[0]==='w',st=srsDB()[k]||{},leech=(st.lap||0)>=4,note=store.get('srsNote',{})[k]||'';
-  const lb=leech?`<div class="leech"><b>🩹 Leech</b> — missed ${st.lap} times. ${(()=>{const cs=isW?kOfW(VBY[+k.slice(1)]):[k.slice(1)],withS=cs.filter(c=>KBY[c]&&KBY[c].mnemonic),rest=cs.filter(c=>!withS.includes(c));
-   return (withS.length?'<p class="sm">Re-read the memory story above and picture it vividly.</p>':'')+(rest.length?`Break it down:<ul>${mnemo(rest)}</ul>`:'')})()}<textarea id="mn" rows="2" placeholder="Write your own mnemonic…">${esc(note)}</textarea></div>`:'';
+  const lb=leech?`<div class="leech"><b>🩹 Leech</b> — missed ${st.lap} times. ${(()=>{const cs=isW?kOfW(VBY[+k.slice(1)]):[k.slice(1)];
+   return cs.length?`Break it down:<ul>${mnemo(cs)}</ul>`:''})()}<textarea id="mn" rows="2" placeholder="Write your own mnemonic…">${esc(note)}</textarea></div>`:'';
   if(isW){const v=VBY[+k.slice(1)];
     const hk=hasKanji(v.word),sayW=`<button class="say" data-t="${esc(v.word)}" aria-label="Say word">🔊</button>`;
     return `<div class="sans"><div class="sbig ja">${hk&&v.word_ruby?(furi?v.word_ruby:esc(v.word)):esc(v.word)}${hk?'':' '+sayW}</div>${hk?`<div class="srd">${esc(v.reading)} ${sayW}</div>`:''}
      <div class="smean">${esc(v.meaning_en)}${v.part_of_speech?` <span class="spos">${esc(v.part_of_speech)}</span>`:''}</div>
      ${v.example_ja?`<div class="sex"><div class="ja"><span data-exw="${v.id}">${furi&&v.example_ja_ruby?v.example_ja_ruby:esc(v.example_ja)}</span> <button class="say" data-t="${esc(v.example_ja)}" aria-label="Say example">🔊</button></div><div class="mut sm">${esc(v.example_en)}</div></div>`:''}
-     <div class="slinks">${kOfW(v).map(c=>`<a class="chip ja" href="#kanji/${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}<a class="sm" href="#vocab/${encodeURIComponent(v.word)}">Open card →</a></div>${kOfW(v).filter(c=>KBY[c].mnemonic).map(c=>storyHTML(c)).join('')}${lb}</div>`}
+     <div class="slinks">${kOfW(v).map(c=>`<a class="chip ja" href="#kanji/${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}<a class="sm" href="#vocab/${encodeURIComponent(v.word)}">Open card →</a></div>${lb}</div>`}
   const c=k.slice(1),x=KBY[c],g=simGroup(c),sw=V.filter(v=>(v.kanji||[]).includes(c)).slice(0,3);
   return `<div class="sans"><div class="sbig kj">${esc(c)}</div><div class="smean">${esc(x.meaning_en)}</div>
    <div class="kread"><span class="lbl rlon">音</span> ${onHTML(x.onyomi)}</div><div class="kread"><span class="lbl rlkun">訓</span> ${kunHTML(x.kunyomi)}</div>
    ${sw.length?`<ul class="ksw exl">${sw.map(v=>`<li><span class="ja">${furi&&v.word_ruby?v.word_ruby:esc(v.word)}</span> <span class="exr sm">${esc(v.reading)}</span> <span class="mut sm">${esc(v.meaning_en)}</span> <button class="say" data-t="${esc(v.word)}" aria-label="Say">🔊</button></li>`).join('')}</ul>`:''}
-   ${x.mnemonic?storyHTML(c):g&&g.difference?`<p class="sdiff sm">👀 ${esc(g.difference)}</p>`:''}
    <div class="slinks"><a class="sm" href="#kanji/${encodeURIComponent(c)}">Open card →</a></div>${lb}</div>`}
 function studyCard(){const it0=SS.items[SS.i];if(!it0)return studyDone();
   const it=typeof it0==='string'?{key:it0}:it0;SS.items[SS.i]=it;const db=srsDB();if(!it.type)it.type=pickType(it.key,db[it.key]);
@@ -1409,17 +1408,7 @@ function knownNext(){if(!SS||!SS.known)return;SS.known=null;const sc=$('#sc'),ne
 function toast(msg,act,fn){let t=document.querySelector('.toast');if(t)t.remove();t=document.createElement('div');t.className='toast';t.setAttribute('role','status');
   t.innerHTML=`<span>${esc(msg)}</span>${act?`<button type="button">${esc(act)}</button>`:''}`;document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));
   const kill=()=>{t.classList.remove('show');setTimeout(()=>t.remove(),250)};const tm=setTimeout(kill,4000);if(act)t.querySelector('button').onclick=()=>{clearTimeout(tm);kill();fn()}}
-function storyHTML(c){const x=KBY[c],m=x&&x.mnemonic;if(!m)return'';const own=store.get('mnemo',{})[c];
-  return `<div class="mnemo" data-c="${esc(c)}"><div class="mh"><b>🧠 Memory story</b><button class="mned" aria-label="Write my own story" title="Write my own">✏️</button></div>
-   <div class="mparts">${m.parts.map(p=>`<button type="button" class="mpc" data-p="${esc(p.part.split('@')[0])}" aria-label="Part ${esc(p.part)}: ${esc(p.meaning)}"><b class="ja">${esc(p.part)}</b><small>${esc(p.meaning)}</small></button>`).join('<i>+</i>')}${m.parts.length===1&&m.parts[0].part===c?'':`<i>→</i><span class="mpc res"><b class="ja">${esc(c)}</b><small>${esc((x.meaning_en||'').split(';')[0])}</small></span>`}</div>
-   <p class="mstory">${own?`<span class="mown">your story</span> ${esc(own)}`:furiText(m.story)}</p>
-   ${m.reading_hook?`<p class="mhook">🔉 ${furiText(m.reading_hook)}</p>`:''}${m.distinguish?`<p class="mdist">👀 ${esc(m.distinguish)}</p>`:''}
-   <div class="medit" hidden><textarea rows="3" placeholder="Write a story that links the parts to the meaning…">${esc(own||'')}</textarea><div class="mbtns"><button class="btn sm primary msave">Save</button><button class="btn sm ghost mcancel">Cancel</button>${own?'<button class="btn sm ghost mreset">Reset to default</button>':''}</div></div></div>`}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.mned,.msave,.mcancel,.mreset');if(!b)return;const box=b.closest('.mnemo');if(!box)return;const c=box.dataset.c,ed=box.querySelector('.medit');e.stopPropagation();
-  if(b.classList.contains('mned')||b.classList.contains('mcancel')){if(ed.hidden){ed.hidden=false;ed.querySelector('textarea').focus();ovOpen(()=>{ed.hidden=true})}else{ed.hidden=true;ovDrop()}return}
-  ovDrop();
-  const o=store.get('mnemo',{});if(b.classList.contains('msave')){const t=ed.querySelector('textarea').value.trim();if(t)o[c]=t;else delete o[c]}else delete o[c];store.set('mnemo',o);
-  const tmp=document.createElement('div');tmp.innerHTML=storyHTML(c);box.replaceWith(tmp.firstElementChild)});
+/* v153: the Memory Story section (heading, edit pencil, parts row, story, sound cue, look-alike note) was removed everywhere, as Jun asked. */
 function srsMiss(q){const add=[q.answer_word,...Object.values(q.choices||{})].map(w=>VW[w]).filter(Boolean).map(v=>'w'+v.id);if(!add.length)return;
   const p=store.get('srsPri',[]),db=srsDB();for(const k of add){if(db[k]){if(db[k].d>dn()+1){db[k].d=dn()+1}}else if(!p.includes(k))p.push(k)}store.set('srsPri',p.slice(-60));store.set('srs',db)}
 function srsStatsHTML(){const db=srsDB(),t=dn(),ks=Object.keys(db),lg=store.get('srsLog',{});let r=0,ok=0;for(const d in lg)if(+d>t-30){r+=lg[d].r;ok+=lg[d].ok}
@@ -1501,7 +1490,20 @@ let exwP=null;const loadEXW=()=>exwP||(exwP=loadJS('exw.js?v='+APP_VERSION.slice
 function kwSlot(t,hw){return `<div class="kwl" data-kw="${esc(t)}" data-hw="${esc(hw||'')}" aria-label="Key words"></div>`}
 let kwP=null;const loadKW=()=>kwP||(kwP=loadJS('kw.js?v='+APP_VERSION.slice(1),'KW').catch(e=>{kwP=null;throw e}));
 function kwHTML(t,hw){const ids=window.KW&&window.KW[t];if(!ids)return '';const it=ids.map(i=>window.KWW[i]).filter(x=>x&&x[0]!==hw&&x[0].replace(/^〜/,'')!==hw);if(!it.length)return '';
-  return `<div class="kwh">Key words</div><ul>${it.map(([w,r,g])=>`<li><span class="kww ja">${esc(w)}</span>${r?`<span class="kwr ja">${esc(r)}</span>`:''}<span class="kwg">${esc(g)}</span></li>`).join('')}</ul>`}
+  return `<div class="kwh">Key words</div><ul>${it.map(([w,r,g])=>`<li><span class="kww ja">${kwRuby(w,r)}</span><span class="kwg">${esc(g)}</span></li>`).join('')}</ul>`}
+/* v152: Key words show furigana ABOVE the kanji (replaces the grey reading beside the word). The reading comes only from kw.js.
+   Kanji runs get their reading by matching the kana of the word against the reading (katakana/hiragana treated as equal; 〜 ignored).
+   A multi-kanji run that cannot be split keeps the whole run's reading (運転→うんてん). If alignment fails, the reading goes over the whole word.
+   Kana-only words (no reading in kw.js) get no ruby. */
+const KW_KJ=/[\u3400-\u9fff々〆]/,KW_MK=/[〜～~]/;
+const kwK2H=c=>/[\u30a1-\u30f6]/.test(c)?String.fromCharCode(c.charCodeAt(0)-96):c,kwH2K=c=>/[\u3041-\u3096]/.test(c)?String.fromCharCode(c.charCodeAt(0)+96):c;
+function kwAlign(w,r){const ps=[];for(const c of w){const ty=KW_MK.test(c)?'m':KW_KJ.test(c)?'k':'o',p=ps[ps.length-1];if(p&&p.ty===ty&&ty!=='m')p.t+=c;else ps.push({ty,t:c})}
+  let pat='^';const ks=[];
+  for(const p of ps){if(p.ty==='m')pat+='[〜～~]?';else if(p.ty==='k'){pat+='(.+?)';ks.push(p)}else for(const c of p.t){const a=kwK2H(c),b=kwH2K(c);pat+=a===b?(a==='ー'?'ー':a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')):'['+a+b+']'}}
+  let m;try{m=new RegExp(pat+'$').exec(r)}catch(e){return null}if(!m)return null;ks.forEach((p,i)=>p.r=m[i+1]);return ps}
+function kwRuby(w,r){w=String(w||'');r=String(r||'');if(!r||r===w||![...w].some(c=>KW_KJ.test(c)))return esc(w);
+  const ps=kwAlign(w,r);if(!ps||!ps.some(p=>p.ty==='k'&&p.r))return `<ruby data-fb="1">${esc(w)}<rt>${esc(r)}</rt></ruby>`;
+  return ps.map(p=>p.ty==='k'&&p.r?`<ruby>${esc(p.t)}<rt>${esc(p.r)}</rt></ruby>`:esc(p.t)).join('')}
 function kwUp(){const els=[...document.querySelectorAll('.kwl[data-kw]')];if(!els.length)return;
   const go=()=>els.forEach(el=>{if(!el.hasAttribute('data-kw'))return;const t=el.getAttribute('data-kw'),hw=el.getAttribute('data-hw');el.removeAttribute('data-kw');const h=kwHTML(t,hw);if(h)el.innerHTML=h;else el.classList.add('none')});
   if(window.KW)go();else loadKW().then(go).catch(()=>{})}

@@ -1497,7 +1497,12 @@ mark.mqfill{background:none;color:var(--ok);font-weight:700;border-bottom:2px so
 .kwl li{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);font-size:.86em;line-height:1.45}
 .kwl li:last-child{border-bottom:0}
 .kww{font-weight:700;color:var(--accent);font-size:1.06em}
-.kwr{font-size:.8em;color:var(--mut)}
+/* v152: furigana above the kanji of Key words (always shown, even when the sentence あ toggle is off) */
+.kww ruby{ruby-position:over}
+.kww rt{font-size:.62em;color:var(--mut);font-weight:400;line-height:1;letter-spacing:0}
+html.nofuri .kwl rt{visibility:visible}
+.sxs .kwl rt,.mq .kwl rt,.kwl rt{display:revert;visibility:visible}
+.kwl li{row-gap:2px}
 .kwg{color:var(--ink);flex:1 1 9em;min-width:0;overflow-wrap:anywhere}
 
 /* v151 モリタン Reading | Writing switch + Writing (reverse) card */
