@@ -1570,7 +1570,7 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 .wpadtog[aria-pressed=true]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:var(--accent-soft)}
 .wpad{flex:0 0 auto;width:100%;display:flex;flex-direction:column;gap:6px;margin:4px 0 2px}
 .wpad[hidden]{display:none}
-.wpadcv{display:block;width:100%;height:clamp(110px,23.5dvh,180px);box-sizing:border-box;border:1.5px solid var(--line);border-radius:16px;background-color:var(--card);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair;
+.wpadcv{display:block;width:100%;height:356px;box-sizing:border-box;border:1.5px solid var(--line);border-radius:16px;background-color:var(--card);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:crosshair;
   background-repeat:no-repeat;background-position:center,center;background-size:100% 1px,1px 100%;
   background-image:repeating-linear-gradient(to right,color-mix(in srgb,var(--accent) 32%,transparent) 0 6px,transparent 6px 11px),repeating-linear-gradient(to bottom,color-mix(in srgb,var(--accent) 32%,transparent) 0 6px,transparent 6px 11px);
 }
@@ -1600,3 +1600,9 @@ html.notabs[data-r=vocab] main,html.notabs[data-r=kanjicards] main,html.notabs[d
 .dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans)~.dktap{flex-basis:40px;min-height:40px}
 .dk:has(#wpad:not([hidden])) #dc.wmode .dkrow.dkbot .dkpill{min-height:28px;padding:3px 13px}
 @media (max-width:374px){.dk:has(#wpad:not([hidden])) #dc.wmode:has(.wtans)~#wpad .wpadcv{height:112px}}
+
+/* ---- v159: doubled scratchpad height (356px, same before and after reveal); card + pad scroll together above the grading bar ---- */
+.dkscroll{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.dkscroll>#dc{flex:0 0 auto;overflow:visible}
+.dkscroll>.wpad{flex:0 0 auto}
+.wpad .wpadcv,.dkscroll .wpad .wpadcv{height:356px!important}

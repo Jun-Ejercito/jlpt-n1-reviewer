@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v158';
+const APP_VERSION='v159';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -902,8 +902,9 @@ function deck(kind,focus,mt){
     <div class="dkchips">${isV?`<button type="button" class="dkchip${onlyUnknown?' on':''}" id="ou" aria-pressed="${onlyUnknown}">Not known</button>`:''}<button type="button" class="dkchip${bmOnly?' on':''}" id="bmf" aria-pressed="${bmOnly}">Saved</button><button type="button" class="dkchip" id="sh">Shuffle</button><a class="dkchip pri" href="#study/${isV?'words':'kanji'}">▶ Study</a></div>
     ${isV?'':seg(false)}<p class="cprog" id="cpg"></p></div>
    ${mt?`<div class="mtrow2"><div class="mtmode sseg" id="mtmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>${WM?`<button type="button" class="wpadtog" id="wpadtog" aria-pressed="${padOn()}" aria-label="Writing scratchpad">${padOn()?'Pad On':'Pad Off'}</button>`:''}</div>`:''}
-   <div class="dkc" id="dc"></div>
+   ${WM?'<div class="dkscroll" id="dkscroll">':''}<div class="dkc" id="dc"></div>
    ${WM?`<div class="wpad" id="wpad"${padOn()?'':' hidden'}><canvas class="wpadcv" id="wpadcv" aria-label="Writing scratchpad: write the word here, then compare with the answer"></canvas><div class="wpadbar"><button type="button" class="wpadbtn" id="wpadundo">Undo</button><button type="button" class="wpadbtn" id="wpadclear">Clear</button></div></div>`:''}
+   ${WM?'</div>':''}
    <div class="dktap" id="dktap"></div>
    <div class="grades dkg" id="dkg" role="group" aria-label="Grade this card"></div></div>`;
   const match=(x,t)=>!t||(isV?[x.word,x.reading,x.romaji,x.meaning_en]:[x.kanji,...x.onyomi,...x.kunyomi,x.meaning_en,...(x.common_words||[])]).join(' ').toLowerCase().includes(t);
