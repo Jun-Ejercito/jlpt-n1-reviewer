@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v165';
+const APP_VERSION='v166';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -732,8 +732,9 @@ function simTellApartHTML(g,curK,compact){
     const parts=(g.members||[]).map(mem=>{
       const {left,gloss}=simCueText(g,mem,D),isCur=mem.kanji===curK;
       const cue=left===mem.kanji||left.startsWith(mem.kanji+' ')?left.slice(mem.kanji.length).trim():'('+left+')';
-      return `<span class="simtacitem${isCur?' cur':''}"><b class="ja">${esc(mem.kanji)}</b>${cue?' '+esc(cue):''}${gloss?' = '+esc(gloss):''}</span>`}).join(' · ');
-    return `<section class="simta compact"><div class="simtah"><span class="lbl">TELL APART</span><span class="simtatwins ja">TWINS ${esc(twins)}</span></div><p class="simtacline">${parts}</p></section>`}
+      return `<li class="simtacitem${isCur?' cur':''}"><b class="ja">${esc(mem.kanji)}</b>${cue?' '+esc(cue):''}${gloss?' = '+esc(gloss):''}</li>`});
+    // v166: Tell Apart twins as a bulleted list — 2 columns on normal phone widths (>=340px), 1 column under 340px or for a single twin
+    return `<section class="simta compact"><div class="simtah"><span class="lbl">TELL APART</span><span class="simtatwins ja">TWINS ${esc(twins)}</span></div>${parts.length?`<ul class="ta-list${parts.length<2?' one':''}">${parts.join('')}</ul>`:''}</section>`}
   const rows=(g.members||[]).map(mem=>{
     const {left,gloss}=simCueText(g,mem,D),isCur=mem.kanji===curK,sp=mem.sample;
     const sub=sp&&sp.word?`${esc(sp.word)}${sp.reading?' ('+esc(sp.reading)+')':''}${sp.meaning_en?' · '+esc(sp.meaning_en):''}`:'';

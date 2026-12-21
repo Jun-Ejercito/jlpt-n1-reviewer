@@ -1697,3 +1697,13 @@ html:not(.nofuri) .fb .asent .sent{line-height:1.95}
 .simbadge.cnt{font-family:inherit;letter-spacing:.02em}
 .dkc .dkw.simwrd{margin-top:0}
 @media (max-width:350px){.dkbar.simbar .dkt{font-size:.86em;letter-spacing:.03em}.dkbar.simbar .simbadge{font-size:.74em;padding:3px 6px;letter-spacing:0}}
+
+/* v166: compact TELL APART (Look-alike Writing reveal) — bulleted twins in 2 columns */
+.ta-list{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;min-width:0}
+.ta-list>li{position:relative;min-width:0;padding-left:.8em;font-size:.84em;line-height:1.45;color:var(--ink);overflow-wrap:anywhere;word-break:break-word}
+.ta-list>li::before{content:"";position:absolute;left:.05em;top:.58em;width:.34em;height:.34em;border-radius:50%;background:color-mix(in srgb,var(--mut) 80%,transparent)}
+.ta-list>li.cur::before{background:var(--accent)}
+.ta-list>li.cur,.ta-list>li.cur b{font-weight:700}
+.ta-list>li.cur b{color:var(--accent)}
+.ta-list.one{grid-template-columns:minmax(0,1fr)}
+@media (max-width:339px){.ta-list{grid-template-columns:minmax(0,1fr);gap:5px 0}}
