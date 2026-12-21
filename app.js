@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v163';
+const APP_VERSION='v164';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -716,10 +716,6 @@ function simKdList(word,kanji){
   add(kanji);
   for(const ch of [...String(word||'')])add(ch);
   return out}
-function simBlankWord(word,kanji){
-  if(!word)return '＿';
-  const b=String(word).split(kanji).join('＿');
-  return b.includes('＿')?b:'＿'}
 function simDiffMap(g){const D0=simDiff(g),D={};(g.members||[]).forEach(m=>{D[m.kanji]=m.diff_by?{by:m.diff_by,gloss:m.diff_gloss}:D0[m.kanji]});return D}
 function simCueText(g,m,D){
   const info=simKeyInfo(m,D[m.kanji]),gloss=m.diff_gloss||simMean(m);
@@ -752,7 +748,7 @@ function simDeck(gid){
   let idx=0,shown=false,busy=false,PAD=null,padKey=null;
   const kdAttr=on=>on?' data-kdw="1" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Kanji Details"':'';
   app.innerHTML=`<div class="dk" id="dk">
-   <div class="dkbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">Look-alike Practice</b><span class="simbadge ja" id="simbadge"></span></div>
+   <div class="dkbar simbar"><button type="button" class="dkib" id="dkx" aria-label="Close">${DKI.x}</button><b class="dkt">Look-alike Practice</b><span class="simbadge ja" id="simbadge"></span></div>
    <div class="dkpg"><button type="button" class="dknb" id="pv" aria-label="Previous">‹</button><div class="dkpb"><i id="dkbar"></i></div><span class="pos" id="cnt" aria-live="polite"></span><button type="button" class="dknb" id="nx" aria-label="Next">›</button></div>
    <div class="mtrow2"><div class="mtmode sseg" id="simmode" role="group" aria-label="Practice mode"><button type="button" data-m="r" class="${WM?'':'on'}" aria-pressed="${!WM}">Reading</button><button type="button" data-m="w" class="${WM?'on':''}" aria-pressed="${WM}">Writing</button></div>${WM?`<button type="button" class="wpadtog" id="wpadtog" aria-pressed="${padOn()}" aria-label="Writing scratchpad">${padOn()?'Pad On':'Pad Off'}</button>`:''}</div>
    ${WM?'<div class="dkscroll" id="dkscroll">':''}<div class="dkc" id="dc"></div>
@@ -768,10 +764,10 @@ function simDeck(gid){
     const kd=simKdList(word,m.kanji),n=[...word].length;
     if(WM){
       if(!shown){
-        const blank=simBlankWord(sp?sp.word:'',m.kanji);
-        const safeMean=mtMaskMean(meanWord,m.kanji,m.kanji);
-        return `<div class="dkw ja wtr" style="--n:${[...blank].length}">${esc(blank)}</div>
-         <p class="wtmean simwfront"><span class="ja">${esc(rd)}</span>${safeMean?' · '+safeMean:''}</p>`}
+        // v164: hide ALL kanji of the word (like モリタン Writing): big reading + English meaning only
+        const safeMean=mtMaskMean(meanWord,word+m.kanji,word+m.kanji);
+        return `<div class="dkrow wtl" aria-hidden="true"></div><div class="dkw ja wtr simwrd" style="--n:${Math.max(1,[...rd].length)}">${esc(rd)}</div>
+         ${safeMean?`<p class="wtmean simwfront">${safeMean}</p>`:''}`}
       return `<div class="dkw ja wtans"${kdAttr(kd.length)} style="--n:${n}">${esc(word)}</div>
        <p class="wtread ja">${esc(rd)}<span class="wtmean2">${esc(meanWord)}</span></p>
        ${simTellApartHTML(g,m.kanji,true)}
@@ -784,12 +780,16 @@ function simDeck(gid){
      ${meanLine?`<p class="simmean">${meanLine}</p>`:''}
      ${simTellApartHTML(g,m.kanji,false)}
      ${kd.length?'<div class="dkrow dkl dkbot"><button type="button" class="dkpill" id="dkd">Kanji Details</button></div>':''}`}
+  // v164: unrevealed Writing card shows a non-spoiler "N twins" pill; otherwise the group's kanji (kept inside its column, never over the title)
+  function paintBadge(it){const b=$('#simbadge');if(!b)return;const ks=it?(it.g.members||[]).map(x=>x.kanji):[];
+    const hide=WM&&!shown;b.textContent=it?(hide?`${ks.length} twin${ks.length===1?'':'s'}`:ks.join(' · ')):'';
+    b.classList.toggle('cnt',!!(it&&hide));b.hidden=!it}
   function paint(){
     if(OV){const f=OV;ovDrop();f()}
     const it=data[idx],n=data.length;
     $('#cnt').textContent=n?`${idx+1} / ${n}`:'0';
     $('#dkbar').style.width=n?`${(idx+1)*100/n}%`:'0';
-    $('#simbadge').textContent=it?(it.g.members||[]).map(x=>x.kanji).join(' · '):'';
+    paintBadge(it);
     dc.className='dkc';const fb=dc.querySelector('.swfb');if(fb)fb.remove();
     if(!it){dc.innerHTML='<p class="dkempty mut">No cards</p>';$('#dkg').innerHTML='';if($('#wpad'))$('#wpad').hidden=true;return}
     dc.innerHTML=cardHTML(it);dc.classList.toggle('wmode',WM);
@@ -805,7 +805,7 @@ function simDeck(gid){
   DKK=e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('.psheet'))return;
     if(e.key==='ArrowLeft'){go(-1)}else if(e.key==='ArrowRight'){go(1)}else if(/^[1-4]$/.test(e.key)){gradeNow(5-+e.key)}else return;e.preventDefault()};
   if(WM)PAD=wirePad();
-  const reveal=()=>{if(!data[idx]||shown)return;shown=true;const y=dc.scrollTop;dc.innerHTML=cardHTML(data[idx]);dc.scrollTop=y};
+  const reveal=()=>{if(!data[idx]||shown)return;shown=true;const y=dc.scrollTop;dc.innerHTML=cardHTML(data[idx]);dc.scrollTop=y;paintBadge(data[idx])};
   dc.addEventListener('click',e=>{
     const dkw=e.target.closest('#dkd,[data-kdw]');
     if(dkw){e.stopPropagation();const it=data[idx];if(it){const sp=it.m.sample&&it.m.sample.word?it.m.sample.word:it.kanji;const kd=simKdList(sp,it.kanji);if(kd.length)kdSheet(kd,it.kanji)}return}});

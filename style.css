@@ -1687,3 +1687,13 @@ html:not(.nofuri) .fb .asent .sent{line-height:1.95}
 .simtatwins{font-size:.72em;font-weight:600;color:var(--accent);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:999px;padding:2px 8px;white-space:nowrap}
 .simtacline{margin:0;font-size:.84em;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
 .simtacitem.cur b{color:var(--accent)}
+
+/* v164: Look-alike Practice header — row 1: X | centered title | spacer; row 2: group badge centered on its own line, so 2–7 kanji lists never overlap or squeeze the title */
+.dkbar.simbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"x t e" "b b b";align-items:center;column-gap:6px;row-gap:4px}
+.dkbar.simbar .dkib{grid-area:x;justify-self:start}
+.dkbar.simbar .dkt{grid-area:t;position:static;left:auto;transform:none;justify-self:center;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;letter-spacing:.06em}
+.dkbar.simbar::after{content:"";grid-area:e;width:36px}
+.dkbar.simbar .simbadge{grid-area:b;justify-self:center;flex:none;min-width:0;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:visible;text-overflow:clip}
+.simbadge.cnt{font-family:inherit;letter-spacing:.02em}
+.dkc .dkw.simwrd{margin-top:0}
+@media (max-width:350px){.dkbar.simbar .dkt{font-size:.86em;letter-spacing:.03em}.dkbar.simbar .simbadge{font-size:.74em;padding:3px 6px;letter-spacing:0}}
