@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const APP_VERSION='v166';
+const APP_VERSION='v167';
 const MORI='日本語の森🌲',SECTIONS=['文字・語彙','文法','読解',MORI];
 const SEC_INFO={'文字・語彙':{en:'Kanji & Vocabulary',glyph:'字'},'文法':{en:'Grammar',glyph:'文'},'読解':{en:'Reading',glyph:'読'},[MORI]:{en:'用法 Usage',glyph:'森'}};
 // v145: 日本語の森🌲 group (用法 now; モリタン decks join in v146); Road and Mock count it as 文字・語彙.
@@ -98,7 +98,8 @@ function home(){
     <a href="#gpairs" class="hsl"><span class="hsi ja">文</span><span>Grammar pairs</span></a>
     <a href="#mock" class="hsl"><span class="hsi ja">模</span><span>Mock exam</span></a>
   </nav>
-  <nav class="hsub" aria-label="More"><a href="#vocab">Words</a><a href="#road">Road</a>${ny?`<button type="button" class="seccard hslink" id="qmori" data-sec="${esc(MORI)}">日本語の森🌲 用法 <small>${ny}</small></button>`:''}</nav>`;
+  <nav class="hsub" aria-label="More"><a href="#vocab">Words</a><a href="#road">Road</a>${ny?`<button type="button" class="seccard hslink" id="qmori" data-sec="${esc(MORI)}">日本語の森🌲 用法 <small>${ny}</small></button>`:''}</nav>
+  <a class="kbhome" id="hkb" href="#builder"><span class="kbhi ja" aria-hidden="true">組</span><span class="kbht"><b>Kanji Builder</b><small>Mini-game · Missing Radical &amp; Assemble</small></span><span class="kbhtag">Game</span><span class="kbhgo" aria-hidden="true">›</span></a>`;
   const o=store.get('quizOpts',{cat:'',shuffle:true,n:10,autoplay:false});wireSecCards(o);
   $('#htm').onclick=()=>{if(due>0)nav('quiz/play',()=>start(shuffle(mistDue()),o,true));else location.hash='#mistakes'};
   if(store.get('wordsFilter',null)===null)store.set('wordsFilter',false);
@@ -1318,7 +1319,7 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#qe
 const TABS=[['home',ICONS.home,'Home'],['mori',ICONS.mori,'モリタン'],['quiz',ICONS.quiz,'Quiz'],['kanji',ICONS.kanji,'Kanji'],['progress',ICONS.progress,'Progress']];
 // v155: the bottom bar shows only on the hub screens; active review / quiz / flashcard sessions use the full screen height
 const HUBS=new Set(['home','mori','quiz','kanji','progress']);
-const TITLES={home:'JLPT N1',mori:'モリタン',mq:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',simdeck:'Look-alike Practice',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs'};
+const TITLES={home:'JLPT N1',mori:'モリタン',mq:'モリタン',quiz:'Quiz',vocab:'Words',kanji:'Kanji',kanjicards:'Kanji cards',similar:'Look-alike',simdeck:'Look-alike Practice',progress:'Progress',tips:'読解 Tips',study:'Study',studyguide:'How to study',today:'Today',mistakes:'Mistakes',recall:'Recall',mock:'Mock exam',rq:'Review',search:'Search',drills:'Drills',road:'Exam Road',drill:'Drill',gpairs:'Grammar pairs',builder:'Kanji Builder'};
 function header(){const h=$('header'),root=(cur||'home').split('/')[0],showBack=NAV.d>0||root!=='home';
   h.innerHTML=`${showBack?`<button class="hb icon" id="hbk" aria-label="Back">${ICONS.back}</button>`:'<span class="hbsp"></span>'}<a href="#home" class="htl">${esc(TITLES[root]||'JLPT N1')}</a>
    <span class="hbr"><a class="hb icon" id="hsr" href="#search" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><button class="hb icon${bkNeedRemind()?' bkdot':''}" id="hs" aria-label="Settings" title="Settings">⚙</button></span>`;
@@ -1342,7 +1343,7 @@ function route(){if(S&&S.view!=null){S.si=S.view;S.ans={...((S.past||{})[S.view]
   const sv=fresh?null:SCR[NAV.k];if(sv&&sv.open){const ds=app.querySelectorAll('details');sv.open.forEach(i=>{if(ds[i])ds[i].open=true})}
   const y=sv?sv.y:(p==='quiz'||p==='study'?0:(VS[h]||{}).y||0);window.scrollTo(0,y);requestAnimationFrame(()=>window.scrollTo(0,y));saveSess();
 }
-function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a==='r')deck('vocab',null,mtAllOpt());else if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='mq'){if(a&&MTD[+a-1])mtQuiz(+a);else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='simdeck')simDeck(a);else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else home()}
+function render(p,a){if(p==='vocab')deck('vocab',a);else if(p==='mori'){if(a==='r')deck('vocab',null,mtAllOpt());else if(a&&MTD[+a-1])deck('vocab',null,mtOpt(+a));else moriDays()}else if(p==='mq'){if(a&&MTD[+a-1])mtQuiz(+a);else moriDays()}else if(p==='kanji'){if(a)kanjiDetail(a);else kanjiGrid()}else if(p==='kanjicards')deck('kanji',a);else if(p==='similar'){if(a)simDetail(a);else similarView()}else if(p==='simdeck')simDeck(a);else if(p==='tips')tipsView();else if(p==='study'){if(a){if(SS&&SS.mode===a&&SS.items&&SS.i<SS.items.length)resumeStudy();else studyStart(a)}else studyHome()}else if(p==='studyguide')studyGuide();else if(p==='progress')progress();else if(p==='mistakes')mistakesView();else if(p==='recall')recallView(a);else if(p==='drills')drillsView();else if(p==='drill')drillDetail(a);else if(p==='road'){if(a==='play')roadPlay();else if(a==='res')roadRes();else if(a!=null&&a!=='')roadStage(a);else roadView()}else if(p==='mock'){if(a==='play')mockPlay();else if(a==='res')mockRes();else mockView()}else if(p==='rq')reviewQ(a);else if(p==='search')searchView();else if(p==='listen'){try{localStorage.removeItem('n1_listen')}catch(e){}replaceTo('home');return}else if(p==='gpairs')gpairsView(a);else if(p==='today')todayView();else if(p==='builder'){if(window.KB)KB.render();else home()}else home()}
 function rerender(){const y=window.scrollY;
   if(S&&!S.done&&document.querySelector('.choice')){const a=S.ans||{};showQ();for(const j in a){S.ans[j]=a[j];renderAnswered(+j,false)}}
   else if(S&&S.done)results(false);

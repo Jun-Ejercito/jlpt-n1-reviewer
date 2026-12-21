@@ -1,9 +1,9 @@
 // JLPT N1 Reviewer service worker: app shell cached; audio cached on demand (Range-aware)
-const V='n1-shell-v166',AUD='n1-audio-v119';
+const V='n1-shell-v167',AUD='n1-audio-v119';
 // v109: precache the exact versioned URLs index.html requests (the bare names were never matched, so install
 // downloaded data.js etc. twice). Fonts and stroke files live in a long-lived static cache that survives version bumps.
 const VN=V.split('-v').pop(),STATIC='n1-static-v1';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html',...['style.css','app.js','data.js','tips.js'].map(f=>f+'?v='+VN)]).catch(()=>{})))});
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(['./','index.html',...['style.css','app.js','data.js','tips.js','kb.js'].map(f=>f+'?v='+VN)]).catch(()=>{})))});
 // v119: q174–q440 sentence mp3s re-timed to natural speed (were ~25% slow) — new AUD name drops every cached copy
 // v96: audio files regenerated in place (same names) — purge just these from the audio cache
 const STALE=[];
