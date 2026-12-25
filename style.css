@@ -1818,3 +1818,9 @@ html[data-r=builder] body{padding-bottom:calc(var(--s5) + env(safe-area-inset-bo
 .kbnw{white-space:nowrap}
 .kbtwin{overflow-wrap:break-word}
 @media(max-height:900px){.kb{padding-top:0}.kbhead{margin-bottom:6px}.kbctl{gap:6px;margin-bottom:8px}.kbboard{gap:9px}.kbcard{padding:10px 12px 12px}.kbmean{margin-bottom:8px}.kbgrid{gap:8px}.kbtile{min-height:70px}.kbcredit{margin-top:14px}}
+
+/* v168: ひらがな pill beside Pad On (revealed Writing cards only) */
+.whira[hidden]{display:none}
+.mtrow2 .whira{flex:none;white-space:nowrap}
+/* keep [Reading | Writing] [Pad On] [ひらがな] on one line at 320px */
+@media (max-width:359px){.mtrow2{gap:6px;flex-wrap:nowrap}.mtrow2 .mtmode button{padding-left:10px;padding-right:10px}.mtrow2 .wpadtog{padding-left:9px;padding-right:9px;white-space:nowrap;flex:none}}
